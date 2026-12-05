@@ -3,6 +3,7 @@
 Sander 的个人博客。Astro 7 静态站，站内搜索由 Pagefind 在构建时生成。
 
 线上地址：<https://sander-notes.sander-o.workers.dev/>（Cloudflare Workers，申诉期间主站）
+Hostless：<https://sander.hostless.site/>
 主域：<https://sander.cloudzyro.app/>（Cloudzyro，误封申诉中，暂时不可用）
 
 ## 环境要求
@@ -89,7 +90,7 @@ PUBLIC_GISCUS_CATEGORY_ID=
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `PUBLIC_GOATCOUNTER_CODE` | `sander` | GoatCounter 站点 code，即 `https://<code>.goatcounter.com` |
-| `PUBLIC_GOATCOUNTER_HOSTS` | `sander-notes.sander-o.workers.dev,sander.cloudzyro.app,sander-i.github.io` | 需要合并统计的部署域名，逗号分隔 |
+| `PUBLIC_GOATCOUNTER_HOSTS` | `sander.hostless.site,sander-notes.sander-o.workers.dev,sander.cloudzyro.app,sander-i.github.io` | 需要合并统计的部署域名，逗号分隔 |
 
 实现要点：
 
