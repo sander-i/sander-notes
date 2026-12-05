@@ -1,0 +1,197 @@
+---
+/**
+ * 文章左侧目录：滚动高亮、分组折叠、整块隐藏 / 悬停展开。
+ * 独立组件，改目录不会牵动正文与评论区。
+ */
+interface Props {
+  groups: {
+    heading: { slug: string; text: string };
+    children: { slug: string; text: string }[];
+  }[];
+}
+
+const { groups } = Astro.props;
+---
+<aside class="toc" data-toc>
+  <button class="toc-reveal" type="button" data-toc-reveal aria-label="展开目录" title="展开目录">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+  </button>
+  <div class="toc-head">
+    <p class="toc-title">目录</p>
+    <div class="toc-actions">
+      <button class="toc-toggle" type="button" data-toc-collapse-all aria-label="折叠全部子目录" title="折叠全部子目录" aria-pressed="false">
+        <svg class="toc-icon-fold" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 11 5-5 5 5"/><path d="m7 18 5-5 5 5"/></svg>
+        <svg class="toc-icon-unfold" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6 5 5 5-5"/><path d="m7 13 5 5 5-5"/></svg>
+      </button>
+      <button class="toc-toggle" type="button" data-toc-collapse aria-label="隐藏目录" title="隐藏目录" aria-pressed="false">
+        <svg class="toc-icon-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-5.6 9.5-5.6S21.5 12 21.5 12s-3.6 5.6-9.5 5.6S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>
+        <svg class="toc-icon-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-5.6 9.5-5.6S21.5 12 21.5 12s-3.6 5.6-9.5 5.6S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 4l16 16"/></svg>
+      </button>
+    </div>
+  </div>
+  <nav class="toc-nav" aria-label="文章目录">
+    <ol>
+      {groups.map((group) => (
+        <li class="toc-group" data-toc-group>
+          <div class="toc-row">
+            {group.children.length > 0 && (
+              <button
+                class="toc-caret"
+                type="button"
+                data-toc-caret
+                aria-expanded="true"
+                aria-label={`收起「${group.heading.text}」的子目录`}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+            )}
+            <a href={'#' + group.heading.slug}>{group.heading.text}</a>
+          </div>
+          {group.children.length > 0 && (
+            <ol class="toc-children" data-toc-children>
+              {group.children.map((child) => (
+                <li class="toc-h3"><a href={'#' + child.slug}>{child.text}</a></li>
+              ))}
+            </ol>
+          )}
+        </li>
+      ))}
+    </ol>
+  </nav>
+</aside>
+
+<script>
+  // 目录：滚动高亮 + 分组折叠 + 整块隐藏（悬停展开）。
+  const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.toc a'));
+  const tocHeadings = Array.from(document.querySelectorAll<HTMLElement>('.prose h2[id], .prose h3[id]'));
+  const toc = document.querySelector<HTMLElement>('[data-toc]');
+  const collapseBtn = document.querySelector<HTMLButtonElement>('[data-toc-collapse]');
+  const revealBtn = document.querySelector<HTMLButtonElement>('[data-toc-reveal]');
+  const carets = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-toc-caret]'));
+  const foldAllBtn = document.querySelector<HTMLButtonElement>('[data-toc-collapse-all]');
+  const groups = Array.from(document.querySelectorAll<HTMLElement>('[data-toc-group]'));
+
+  const groupCaret = (group: HTMLElement) => group.querySelector<HTMLButtonElement>('[data-toc-caret]');
+  const setGroupOpen = (group: HTMLElement, open: boolean) => {
+    const caret = groupCaret(group);
+    if (!caret) return;
+    caret.setAttribute('aria-expanded', String(open));
+    group.classList.toggle('is-collapsed', !open);
+  };
+  const syncFoldAll = () => {
+    if (!foldAllBtn) return;
+    const expandable = groups.filter((group) => groupCaret(group));
+    const allCollapsed = expandable.length > 0 && expandable.every((group) => group.classList.contains('is-collapsed'));
+    const label = allCollapsed ? '展开全部子目录' : '折叠全部子目录';
+    foldAllBtn.setAttribute('aria-pressed', String(allCollapsed));
+    foldAllBtn.setAttribute('aria-label', label);
+    foldAllBtn.title = label;
+  };
+
+  if (tocLinks.length > 0 && tocHeadings.length > 0) {
+    let ticking = false;
+    let lockUntil = 0;
+    let pinned = '';
+    const setActive = (id: string) => {
+      for (const link of tocLinks) {
+        if (link.getAttribute('href') === '#' + id) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      }
+    };
+    const sync = () => {
+      ticking = false;
+      if (performance.now() < lockUntil) return;
+      if (pinned) {
+        setActive(pinned);
+        return;
+      }
+      // 标题进入视口上三分之一即视为当前章节。
+      const threshold = Math.max(120, window.innerHeight * 0.35);
+      let active = '';
+      for (const heading of tocHeadings) {
+        if (heading.getBoundingClientRect().top <= threshold) active = heading.id;
+        else break;
+      }
+      setActive(active);
+    };
+    const schedule = () => {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(sync);
+      }
+    };
+    for (const link of tocLinks) {
+      link.addEventListener('click', () => {
+        const id = (link.getAttribute('href') ?? '').replace(/^#/, '');
+        pinned = id;
+        setActive(id);
+        // 平滑滚动期间不让滚动监听改回上一节，滚动结束后保持点中的条目。
+        lockUntil = performance.now() + 1500;
+        window.setTimeout(() => {
+          lockUntil = 0;
+          sync();
+        }, 1500);
+      });
+    }
+    window.addEventListener(
+      'scroll',
+      () => {
+        // 点击后的程序化滚动不解除固定；用户自己滚动时才恢复滚动高亮。
+        if (pinned && performance.now() >= lockUntil) pinned = '';
+        schedule();
+      },
+      { passive: true },
+    );
+    for (const type of ['wheel', 'touchstart'] as const) {
+      window.addEventListener(type, () => (pinned = ''), { passive: true });
+    }
+    sync();
+  }
+
+  // 子目录折叠
+  for (const caret of carets) {
+    caret.addEventListener('click', () => {
+      const group = caret.closest('[data-toc-group]');
+      const open = caret.getAttribute('aria-expanded') !== 'false';
+      if (group instanceof HTMLElement) setGroupOpen(group, !open);
+      syncFoldAll();
+    });
+  }
+  // 全部折叠 / 展开；页面进入时默认全部展开。
+  foldAllBtn?.addEventListener('click', () => {
+    const collapse = foldAllBtn.getAttribute('aria-pressed') !== 'true';
+    for (const group of groups) setGroupOpen(group, !collapse);
+    syncFoldAll();
+  });
+  syncFoldAll();
+
+  // 整块隐藏：默认展示，收起后为左侧窄条，悬停展开。
+  if (toc && collapseBtn && revealBtn) {
+    const setCollapsed = (collapsed: boolean) => {
+      toc.classList.toggle('is-hidden', collapsed);
+      collapseBtn.setAttribute('aria-pressed', String(collapsed));
+      collapseBtn.setAttribute('aria-label', collapsed ? '显示目录' : '隐藏目录');
+      collapseBtn.title = collapsed ? '显示目录' : '隐藏目录';
+    };
+    // 每次进入文章页都从展开态开始，不记忆上次的隐藏状态。
+    setCollapsed(false);
+    collapseBtn.addEventListener('click', () => {
+      const next = !toc.classList.contains('is-hidden');
+      setCollapsed(next);
+      // 收起后必须失焦，否则 :focus-within 会让目录一直保持展开。
+      if (next) {
+        collapseBtn.blur();
+        // 只有鼠标停在目录上时才需要禁止悬停展开；键盘收起不能把悬停永久锁死。
+        if (toc.matches(':hover')) toc.classList.add('is-hover-locked');
+      } else {
+        revealBtn.blur();
+        toc.classList.remove('is-hover-locked');
+      }
+    });
+    toc.addEventListener('pointerleave', () => toc.classList.remove('is-hover-locked'));
+    revealBtn.addEventListener('click', () => {
+      setCollapsed(false);
+      collapseBtn.focus();
+    });
+  }
+</script>

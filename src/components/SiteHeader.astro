@@ -1,0 +1,279 @@
+---
+/**
+ * 顶栏：字标、全站搜索、主导航、主题切换。
+ * 拆成独立组件，避免改布局时牵动页面内容。
+ */
+const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
+---
+<header class="site-header">
+  <a class="wordmark" href={base} aria-label="Sander 首页" data-wordmark>{'Sander'.split('').map((letter, i) => <span class="wordmark-letter" aria-hidden="true" data-letter={letter} style={`--i:${i}`}>{letter}</span>)}</a>
+  <div class="header-search" data-header-search>
+    <form class="header-search__form" role="search" action={base + 'search/'} method="get">
+      <input
+        class="header-search__input"
+        type="search"
+        name="q"
+        placeholder="搜索文章"
+        aria-label="搜索文章"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button class="header-search__clear" type="button" aria-label="清除搜索内容" data-header-search-clear hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </form>
+    <div class="header-search__panel" data-header-search-panel hidden></div>
+  </div>
+  <nav aria-label="主导航">
+    <a href={base + 'posts/'}>文章</a>
+    <a href={base + 'rss/'}>RSS</a>
+    <button class="theme-toggle" type="button" aria-label="切换深色模式" aria-pressed="false" title="切换深色模式">
+      <svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+      <svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 15.3A8.6 8.6 0 0 1 8.7 3.6 8.7 8.7 0 1 0 20.4 15.3Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<script>
+  // 顶栏字标悬停发光：每次进入重启一轮逐字动画，全部结束后移除类以便下次重播。
+  const wordmark = document.querySelector<HTMLElement>('[data-wordmark]');
+  if (wordmark) {
+    const letters = wordmark.querySelectorAll<HTMLElement>('.wordmark-letter');
+    const STEP = 85;
+    const DURATION = 420;
+    const total = DURATION + Math.max(0, letters.length - 1) * STEP;
+    let timer = 0;
+
+    const play = () => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      window.clearTimeout(timer);
+      wordmark.classList.remove('is-glowing');
+      // 强制重排，保证连续快速移入时动画能重头播。
+      void wordmark.offsetWidth;
+      wordmark.classList.add('is-glowing');
+      timer = window.setTimeout(() => wordmark.classList.remove('is-glowing'), total + 40);
+    };
+
+    wordmark.addEventListener('pointerenter', play);
+    wordmark.addEventListener('focus', play);
+  }
+</script>
+
+<script>
+  // 顶栏搜索：聚焦展开，点击外部收起但保留结果，清空内容才重新查询。
+  const root = document.querySelector<HTMLElement>('[data-header-search]');
+  const input = root?.querySelector<HTMLInputElement>('.header-search__input');
+  const panel = root?.querySelector<HTMLElement>('[data-header-search-panel]');
+  const clearBtn = root?.querySelector<HTMLButtonElement>('[data-header-search-clear]');
+
+  if (root && input && panel) {
+    type SearchResult = {
+      data: () => Promise<{ url: string; excerpt: string; meta?: { title?: string } }>;
+    };
+    type PagefindModule = {
+      debouncedSearch: (
+        term: string,
+        opts?: Record<string, unknown>,
+        ms?: number,
+      ) => Promise<{ results: SearchResult[] } | null>;
+    };
+
+    const base = document.documentElement.dataset.base || '/';
+    const MAX_RESULTS = 8;
+    let loading: Promise<PagefindModule | null> | null = null;
+    /** 上一次查询的词与结果 HTML，收起后再次聚焦直接复用，不重新请求。 */
+    let cachedTerm = '';
+    let cachedHtml = '';
+    let cachedCount = 0;
+    let seq = 0;
+
+    const escapeHtml = (text: string) =>
+      text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const loadPagefind = () => {
+      if (!loading) {
+        loading = import(/* @vite-ignore */ `${base}pagefind/pagefind.js`)
+          .then((mod) => mod as PagefindModule)
+          .catch(() => null);
+      }
+      return loading;
+    };
+
+    const isActive = () => root.classList.contains('is-active');
+
+    /** 只有仍处于展开态才显示；收起期间返回的结果只进缓存，不弹回。 */
+    const show = (html: string) => {
+      cachedHtml = html;
+      if (!isActive()) return;
+      panel.innerHTML = html;
+      panel.hidden = false;
+    };
+
+    const search = async (term: string) => {
+      const current = ++seq;
+      const mod = await loadPagefind();
+      if (!mod) {
+        show('<p class="header-search__status">搜索索引暂不可用。</p>');
+        return;
+      }
+      const response = await mod.debouncedSearch(term, {}, 180);
+      if (!response || current !== seq) return;
+
+      const items = response.results.slice(0, MAX_RESULTS);
+      const data = await Promise.all(items.map((item) => item.data()));
+      if (current !== seq) return;
+
+      cachedTerm = term;
+      cachedCount = response.results.length;
+
+      if (!data.length) {
+        show(`<p class="header-search__status">没有找到“${escapeHtml(term)}”相关内容</p>`);
+        return;
+      }
+
+      const list = data
+        .map(
+          (item) => `<li class="header-search__result"><a href="${escapeHtml(item.url)}">
+            <span class="header-search__result-title">${escapeHtml(item.meta?.title ?? item.url)}</span>
+            ${item.excerpt ? `<span class="header-search__result-excerpt">${item.excerpt}</span>` : ''}
+          </a></li>`,
+        )
+        .join('');
+      show(
+        `<ul class="header-search__results">${list}</ul>` +
+          (cachedCount > MAX_RESULTS
+            ? `<p class="header-search__status">共 ${cachedCount} 篇，仅显示前 ${MAX_RESULTS} 篇</p>`
+            : ''),
+      );
+    };
+
+    const collapse = () => {
+      root.classList.remove('is-active');
+      panel.hidden = true;
+    };
+
+    const reset = () => {
+      seq += 1;
+      cachedTerm = '';
+      cachedHtml = '';
+      cachedCount = 0;
+      panel.innerHTML = '';
+      panel.hidden = true;
+    };
+
+    const syncClear = () => {
+      if (clearBtn) clearBtn.hidden = input.value.length === 0;
+    };
+
+    /** 展开并复用上次结果；已展开时重复调用无副作用。 */
+    const expand = () => {
+      root.classList.add('is-active');
+      if (!cachedHtml || panel.innerHTML === cachedHtml) {
+        if (cachedHtml) panel.hidden = false;
+        return;
+      }
+      panel.innerHTML = cachedHtml;
+      panel.hidden = false;
+    };
+
+    input.addEventListener('focus', expand);
+    // 输入框已聚焦时再点回搜索区，focus 不会再触发，这里兜住。
+    root.addEventListener('pointerdown', expand);
+
+    input.addEventListener('input', () => {
+      syncClear();
+      const term = input.value.trim();
+      if (!term) {
+        reset();
+        return;
+      }
+      root.classList.add('is-active');
+      if (term === cachedTerm && cachedHtml) {
+        panel.innerHTML = cachedHtml;
+        panel.hidden = false;
+        return;
+      }
+      panel.hidden = false;
+      panel.innerHTML = '<p class="header-search__status">搜索中…</p>';
+      search(term);
+    });
+
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        collapse();
+        input.blur();
+      }
+    });
+
+    // 实时结果已在面板里，回车不再整页跳转。
+    input.form?.addEventListener('submit', (event) => event.preventDefault());
+
+    clearBtn?.addEventListener('click', () => {
+      input.value = '';
+      syncClear();
+      reset();
+      input.focus();
+    });
+
+    // 点击搜索框与结果面板之外的区域才收起；收起不清数据。
+    document.addEventListener('pointerdown', (event) => {
+      const target = event.target as Node | null;
+      if (!target || root.contains(target)) return;
+      collapse();
+    });
+
+    syncClear();
+  }
+</script>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('.theme-toggle');
+  const syncToggle = () => {
+    if (!button) return;
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const label = dark ? '切换浅色模式' : '切换深色模式';
+    button.setAttribute('aria-pressed', String(dark));
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  };
+  syncToggle();
+
+  const applyTheme = (next: string) => {
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem('theme', next);
+    syncToggle();
+    window.dispatchEvent(new CustomEvent('themechange', { detail: { theme: next } }));
+  };
+
+  type ViewTransitionDocument = Document & {
+    startViewTransition?: (callback: () => void) => { finished: Promise<void> };
+  };
+
+  button?.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    const doc = document as ViewTransitionDocument;
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!doc.startViewTransition || reduceMotion) {
+      applyTheme(next);
+      return;
+    }
+    // 以按钮中心为圆心，半径取到视口最远角，保证圆形铺满整页。
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    const root = document.documentElement;
+    root.style.setProperty('--theme-x', `${x}px`);
+    root.style.setProperty('--theme-y', `${y}px`);
+    root.style.setProperty('--theme-r', `${radius}px`);
+    // 切到浅色：新快照圆形扩散；切到深色：旧浅色快照反向收缩露出深色。
+    const dir = next === 'light' ? 'in' : 'out';
+    root.dataset.themeDir = dir;
+    const transition = doc.startViewTransition(() => applyTheme(next));
+    transition.finished.finally(() => {
+      // 连点时只清理本轮方向，避免误删新过渡的状态。
+      if (root.dataset.themeDir === dir) delete root.dataset.themeDir;
+    });
+  });
+</script>

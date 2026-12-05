@@ -1,0 +1,32 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
+const feedUrl = new URL('rss.xml', Astro.site ?? Astro.url).href;
+---
+<BaseLayout title="RSS 订阅" description="订阅 Sander 的博客，新文章会自动送达。">
+  <section class="search-page">
+    <h1>RSS 订阅</h1>
+    <p class="search-hint">把订阅地址添加到阅读器，有新文章时会自动送达。</p>
+    <div class="feed-box">
+      <code class="feed-url">{feedUrl}</code>
+      <button class="copy-feed" type="button" data-copy-feed>复制地址</button>
+    </div>
+    <p class="feed-raw"><a href={base + 'rss.xml'} target="_blank" rel="noopener noreferrer">直接查看 rss.xml</a></p>
+  </section>
+  <script>
+    const copyButton = document.querySelector<HTMLButtonElement>('[data-copy-feed]');
+    const feedUrl = document.querySelector<HTMLElement>('.feed-url');
+    if (copyButton && feedUrl) {
+      const label = copyButton.textContent ?? '复制地址';
+      copyButton.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(feedUrl.textContent ?? '');
+          copyButton.textContent = '已复制';
+        } catch {
+          copyButton.textContent = '复制失败';
+        }
+        window.setTimeout(() => (copyButton.textContent = label), 1600);
+      });
+    }
+  </script>
+</BaseLayout>

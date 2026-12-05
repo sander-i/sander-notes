@@ -10,7 +10,6 @@ const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
     <a class="back-link" href={base}>所有文章</a>
     <h1>搜索文章</h1>
     <div id="search" class="search-box"></div>
-    <p class="search-hint">输入标题、内容或标签。</p>
   </section>
   <script>
     const mount = document.querySelector('#search');
@@ -20,17 +19,17 @@ const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
       script.onload = () => {
         new window.PagefindUI({
           element: '#search',
-          showSubResults: true,
+          showSubResults: false,
           showImages: false,
           translations: {
-            placeholder: '搜索文章',
+            placeholder: '搜索标题、内容或标签',
             clear_search: '清除',
             load_more: '加载更多',
             search_label: '搜索博客文章',
             filters_label: '筛选',
             zero_results: '没有找到“[SEARCH_TERM]”相关内容',
-            many_results: '找到 [COUNT] 篇文章（[TIME] 毫秒）',
-            one_result: '找到 1 篇文章（[TIME] 毫秒）',
+            many_results: '找到 [COUNT] 篇文章',
+            one_result: '找到 1 篇文章',
           },
         });
       };
