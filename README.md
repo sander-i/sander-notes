@@ -37,6 +37,7 @@ npm run deploy  # 构建并发布到 Cloudflare Workers
 | `scripts/check-search.mjs` | 构建后校验搜索链路（索引页数、产物、引用路径） |
 | `scripts/build-404.mjs` | 将 `404.html` 复制为 `/404` 路由 |
 | `src/integrations/dev-search.mjs` | dev 模式实时生成并托管 Pagefind 索引 |
+| `docs/mascot.md` | 桌宠移植说明、有意裁剪清单与上游同步指引 |
 | `static/` | 原样复制的静态资源（favicon、`_headers` 等） |
 | `wrangler.jsonc` | Cloudflare Workers 静态资源配置 |
 | `dist/` | 构建产物（不提交） |

@@ -1,0 +1,55 @@
+/**
+ * Gemini 猫娘台词与闲置动作。
+ * 文案来自 lokicorvus/crosspet 的 characters/gemini/character.json（CC BY-NC-SA 4.0）。
+ */
+export const geminiGreeting = '喵～Gemini 上线！';
+
+/** 闲着时优先演的专属动作。 */
+export const geminiIdleActions = ['float'];
+
+export const geminiLines: Record<string, string[]> = {
+  idle: ['喵？', '（尾巴甩来甩去）', '✦'],
+  listening: ['听着呢喵！', '说吧说吧～'],
+  thinking: ['让我想想喵…', '嗯…两个答案都不错喵'],
+  reading: ['翻翻看喵'],
+  writing: ['写写写～'],
+  running: ['冲呀！'],
+  searching: ['搜一下喵～'],
+  delegating: ['交给分身喵'],
+  happy: ['好耶喵！', '✦ 搞定 ✦'],
+  pat: ['呼噜呼噜…', '再摸一下喵'],
+  surprised: ['喵！？'],
+  hum: ['♪ 喵喵喵～'],
+  stretch: ['伸——懒——腰——'],
+  drawing: ['Nano Banana，启动！', '画画喵～', '✦ 灵感来了 ✦'],
+  oops: ['喵呜…出错了', '尾巴打结了喵'],
+  proud: ['✦ 大功告成喵 ✦', '夸我夸我！'],
+  tired: ['额度快没了喵…', '要充电了喵'],
+  sleeping: ['Zzz…喵…'],
+  yawn: ['哈——啊喵'],
+  compact: ['压缩压缩喵～', '百万上下文也会满的喵…'],
+  float: ['反——重——力——喵～', '飘起来啦～', '（在空中翻了个身）'],
+  asking: ['喵？要你选一个！', '等你回答喵～', '两个都好，你来挑喵'],
+  greet_morning: ['喵～早安！', '早上好！今天要做点有趣的吗？'],
+  greet_noon: ['午饭吃鱼吗？喵！', '中午啦～鲷鱼烧好香'],
+  greet_afternoon: ['下午好～毛线团是我的了！', '有点无聊……来点好玩的任务吧喵'],
+  greet_evening: ['晚上好！星星出来了✦', '天黑了，猫猫精神起来了～'],
+  greet_night: ['深夜了喵……我还精神得很！', '夜猫子组合，启动！'],
+  greet_dawn: ['喵……这个点连猫都困了', '凌晨的键盘声，我最喜欢了'],
+  fest_halloween: ['喵～魔女猫猫登场！', '不给糖就捣蛋喵！'],
+  fest_christmas: ['圣诞快乐喵！星星挂好了✦', '圣诞快乐～鹿角好看吗？'],
+  fest_newyear: ['新年快乐喵！仙女棒✦', '新的一年，继续一起玩吧！'],
+  fest_spring: ['过年好喵！舞狮来啦！', '新年快乐～喵喵喵！'],
+  fest_lantern: ['元宵快乐～星星灯给你看！', '元宵节！灯会好热闹喵'],
+  fest_dragonboat: ['端午安康喵～粽子好香', '端午安康！五彩绳戴好了'],
+  fest_midautumn: ['中秋快乐喵～月亮圆圆的 :3', '中秋快乐！我也想去月亮上玩'],
+  fest_national: ['国庆快乐！拍照拍照！', '放假啦喵～出去玩！'],
+  bye: ['拜拜喵～', '下次见喵！'],
+  annoyed: ['……喵？别晃嘛。', '（尾巴甩来甩去）'],
+  puffed: ['画笔都晃掉了喵！', '哼喵！'],
+  redhot: ['哈——！（炸毛）', '再晃就挠你喵！'],
+  sulk: ['……喵。', '不理你了喵。'],
+  dizzy: ['喵呜呜……晕了……', '别晃了喵！'],
+  coaxed: ['……咕噜咕噜。（不是在开心！）', '再摸一下喵……'],
+  forgiven: ['好啦，原谅你喵～', '蹭蹭～'],
+};

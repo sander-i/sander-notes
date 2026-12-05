@@ -3,6 +3,7 @@ import '../styles/global.css';
 import { analytics } from '../lib/analytics';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import Mascot from '../components/Mascot.astro';
 import BackToTop from '../components/BackToTop.astro';
 
 interface Props {
@@ -77,6 +78,7 @@ const canonical = new URL(Astro.url.pathname.replace(/\/?$/, '/'), Astro.site ??
       </main>
       <SiteFooter />
     </div>
+    <Mascot />
     <BackToTop />
   </body>
 </html>
