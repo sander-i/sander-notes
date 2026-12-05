@@ -4,7 +4,6 @@ Sander 的个人博客。Astro 7 静态站，站内搜索由 Pagefind 在构建�
 
 线上地址：<https://sander-notes.sander-o.workers.dev/>（Cloudflare Workers，申诉期间主站）
 主域：<https://sander.cloudzyro.app/>（Cloudzyro，误封申诉中，暂时不可用）
-备用：<https://sander-i.github.io/sander-notes/>（GitHub Pages，`noindex` 镜像）
 
 ## 环境要求
 
@@ -38,6 +37,7 @@ npm run deploy  # 构建并发布到 Cloudflare Workers
 | `scripts/check-search.mjs` | 构建后校验搜索链路（索引页数、产物、引用路径） |
 | `scripts/build-404.mjs` | 将 `404.html` 复制为 `/404` 路由 |
 | `src/integrations/dev-search.mjs` | dev 模式实时生成并托管 Pagefind 索引 |
+| `docs/mascot.md` | 桌宠移植说明、有意裁剪清单与上游同步指引 |
 | `static/` | 原样复制的静态资源（favicon、`_headers` 等） |
 | `wrangler.jsonc` | Cloudflare Workers 静态资源配置 |
 | `dist/` | 构建产物（不提交） |
@@ -142,17 +142,7 @@ MSYS_NO_PATHCONV=1 SITE_URL=https://sander-i.github.io BASE_PATH=/sander-notes n
 
 首次连接需在控制台授权：打开 <https://console.cloudzyro.com/sander/sites/std2b35152555f579a> 的 Settings → Repository → Connect GitHub，授权并选择 `sander-i/sander-notes`，Branch 选 `deploy`，Folder 留空，点击 Deploy site。
 
-连接后该站点只能通过 Git 发布；上传与 AI 工具不能部署，需先 Disconnect。`.github/workflows/ci.yml` 在 Pull Request 上只做校验。
-
-### GitHub Pages 备用站
-
-`.github/workflows/pages.yml` 在每次 `master` push 时另行构建并发布：
-
-- 地址：<https://sander-i.github.io/sander-notes/>
-- 构建环境：`SITE_URL=https://sander-i.github.io`、`BASE_PATH=/sander-notes`、`PUBLIC_NOINDEX=true`
-- 镜像页输出 `<meta name="robots" content="noindex">`，仍可访问，但不参与搜索收录
-- 首次运行需在仓库 Settings → Pages 将 Source 设为 **GitHub Actions**；workflow 会尝试自动启用
-- 与 Cloudzyro 的 `deploy` 分支互不影响
+连接后该站点只能通过 Git 发布；上传与 AI 工具不能部署，需先 Disconnect。
 
 ## 许可
 

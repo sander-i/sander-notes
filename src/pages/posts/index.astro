@@ -1,0 +1,68 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { dateLabel } from '../../lib/date';
+
+const entries = (await getCollection('posts', ({ data }) => !data.draft))
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
+---
+<BaseLayout title="文章" description="Sander 的全部文章，可按时间或标题排序。">
+  <section class="search-page posts-page" aria-labelledby="posts-title">
+    <h1 id="posts-title">全部文章</h1>
+    <div class="posts-toolbar">
+      <p class="search-hint">共 {entries.length} 篇文章</p>
+      <div class="sort-control" role="group" aria-label="排序方式" data-sort-control hidden>
+        <button type="button" data-sort="date-desc" aria-pressed="true">最新</button>
+        <button type="button" data-sort="date-asc" aria-pressed="false">最早</button>
+        <button type="button" data-sort="title" aria-pressed="false">标题</button>
+      </div>
+    </div>
+    {entries.length ? (
+      <ol class="posts-list" data-post-list>
+        {entries.map(({ id, data }) => (
+          <li class="post-row" data-date={data.pubDate.valueOf()} data-title={data.title}>
+            <div>
+              <h3><a href={base + 'posts/' + id.replace(/\.md$/, '') + '/'}>{data.title}</a></h3>
+              <p>{data.description}</p>
+              {data.tags.length > 0 && <ul class="tag-list" aria-label="文章标签">{data.tags.map((tag) => <li>{tag}</li>)}</ul>}
+            </div>
+            <time datetime={data.pubDate.toISOString()}>{dateLabel(data.pubDate)}</time>
+          </li>
+        ))}
+      </ol>
+    ) : <p>还没有发布的文章。</p>}
+  </section>
+  <script>
+    // 列表排序：纯前端重排，无 JS 时保持服务端渲染的「最新」顺序。
+    const list = document.querySelector<HTMLOListElement>('[data-post-list]');
+    const control = document.querySelector<HTMLElement>('[data-sort-control]');
+    if (list && control) {
+      const buttons = Array.from(control.querySelectorAll<HTMLButtonElement>('[data-sort]'));
+      const items = Array.from(list.children).filter((el): el is HTMLElement => el instanceof HTMLElement);
+      const compareTitle = (a: HTMLElement, b: HTMLElement) =>
+        (a.dataset.title ?? '').localeCompare(b.dataset.title ?? '', 'zh-CN');
+      const sorters: Record<string, (a: HTMLElement, b: HTMLElement) => number> = {
+        'date-desc': (a, b) => Number(b.dataset.date) - Number(a.dataset.date) || compareTitle(a, b),
+        'date-asc': (a, b) => Number(a.dataset.date) - Number(b.dataset.date) || compareTitle(a, b),
+        title: compareTitle,
+      };
+      const KEY = 'posts-sort';
+      const apply = (mode: string, persist: boolean) => {
+        const active = sorters[mode] ? mode : 'date-desc';
+        items.sort(sorters[active]).forEach((item) => list.append(item));
+        for (const button of buttons) {
+          button.setAttribute('aria-pressed', String(button.dataset.sort === active));
+        }
+        if (persist) localStorage.setItem(KEY, active);
+      };
+
+      for (const button of buttons) {
+        button.addEventListener('click', () => apply(button.dataset.sort ?? 'date-desc', true));
+      }
+      // 记住上次选择的排序方式；无效值回落到默认顺序。
+      apply(localStorage.getItem(KEY) ?? 'date-desc', false);
+      control.hidden = false;
+    }
+  </script>
+</BaseLayout>

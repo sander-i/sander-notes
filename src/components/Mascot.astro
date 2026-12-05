@@ -1,0 +1,510 @@
+---
+/**
+ * 左下角桌宠：Gemini 猫娘（Q 版全身）。
+ * 立绘与台词来自 lokicorvus/crosspet 的 characters/gemini，按 CC BY-NC-SA 4.0 使用，
+ * 仅作个人站点非商业装饰。桌宠行为逻辑移植自同一项目的 app/web/index.html（MIT）。
+ * 可拖动、贴边、摸头、甩动生气、待机睡觉、按时段与节日打招呼；
+ * 形象选择、位置、贴边状态存 localStorage。
+ */
+import { geminiPoses, defaultPose } from '../data/gemini-poses';
+const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
+const initial = geminiPoses.find((pose) => pose.id === defaultPose) ?? geminiPoses[0];
+const creditUrl = 'https://github.com/lokicorvus/crosspet';
+const licenseUrl = 'https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans';
+const mitUrl = 'https://github.com/lokicorvus/crosspet/blob/main/LICENSE';
+---
+<div class="pet" data-pet>
+  <div class="pet-figure" data-pet-figure>
+    <span class="pet-glow" aria-hidden="true"></span>
+    <div class="pet-stage" data-pet-stage>
+      <button class="pet-body" type="button" draggable="false" data-pet-toggle aria-expanded="false" aria-label="摸摸 Gemini 的头" title="摸摸头 · 拖动换位置 · 右键打开菜单">
+        <img
+          src={base + 'gemini/' + initial.id + '.webp'}
+          alt=""
+          class="is-on"
+          draggable="false"
+          width="220"
+          height="254"
+          data-pet-image="a"
+        />
+        <img alt="" draggable="false" width="220" height="254" data-pet-image="b" />
+      </button>
+      <span class="pet-shadow" aria-hidden="true"></span>
+    </div>
+    <p class="pet-bubble" data-pet-bubble aria-live="polite" hidden></p>
+  </div>
+
+  <details class="pet-credit">
+    <summary>
+      形象 <a href={creditUrl} target="_blank" rel="noopener noreferrer">CrossPet</a>{' · '}
+      <a href={licenseUrl} target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>
+    </summary>
+    <p class="pet-credit-more">
+      行为代码 <a href={creditUrl} target="_blank" rel="noopener noreferrer">CrossPet</a>{' © lokicorvus · '}
+      <a href={mitUrl} target="_blank" rel="noopener noreferrer">MIT</a>
+    </p>
+  </details>
+
+  <div class="pet-menu" data-pet-menu hidden>
+    <div class="pet-actions">
+      <button type="button" data-pet-action="pat">摸摸头</button>
+      <button type="button" data-pet-action="poke">戳一下</button>
+      <button type="button" data-pet-action="corner">回到角落</button>
+      <button type="button" data-pet-action="hide">去休息</button>
+    </div>
+    <div class="pet-modes" role="group" aria-label="形象模式">
+      <button type="button" class="pet-mode" data-pose-mode="resident" aria-pressed="false">常驻形象</button>
+      <button type="button" class="pet-mode" data-pose-mode="random" aria-pressed="false">随机形象</button>
+    </div>
+    <p class="pet-menu-title">切换形象</p>
+    <ul class="pet-grid">
+      {geminiPoses.map((pose) => (
+        <li>
+          <button
+            type="button"
+            class="pet-pick"
+            data-pose={pose.id}
+            title={pose.label}
+            aria-label={pose.label}
+            aria-pressed={pose.id === initial.id ? 'true' : 'false'}
+          >
+            <img src={base + 'gemini/thumbs/' + pose.id + '.webp'} alt="" width="64" height="64" loading="lazy" />
+            <span>{pose.label}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  </div>
+</div>
+
+<button class="pet-recall" type="button" data-pet-recall aria-label="叫回桌宠" title="叫回桌宠" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 21c-2.2 0-4-1.5-4-3.4 0-1.3.8-2.4 2-2.9V9.6c0-1.1.9-2 2-2s2 .9 2 2v5.1c1.2.5 2 1.6 2 2.9C16 19.5 14.2 21 12 21Z" />
+    <circle cx="6.2" cy="9.4" r="1.7" />
+    <circle cx="17.8" cy="9.4" r="1.7" />
+    <circle cx="9.1" cy="5.4" r="1.7" />
+    <circle cx="14.9" cy="5.4" r="1.7" />
+  </svg>
+</button>
+
+<style>
+  .pet {
+    position: fixed;
+    left: 20px;
+    bottom: 18px;
+    z-index: 50;
+    width: 168px;
+    display: none;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* 页面两侧留白够宽时才显示，避免压住正文。 */
+  @media (min-width: 1900px) {
+    .pet { display: block; }
+  }
+
+  .pet[data-hidden] { display: none !important; }
+
+  .pet-figure {
+    position: relative;
+    width: 168px;
+    height: 200px;
+    transform-origin: 50% 100%;
+  }
+
+  .pet-stage {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 100%;
+  }
+
+  .pet[data-dragging] { cursor: grabbing; }
+  .pet[data-dragging] .pet-body { cursor: grabbing; }
+  .pet[data-dragging] .pet-stage { animation-play-state: paused !important; }
+  /* 右键打开菜单时锁住当前立绘：暂停身体动画，不让她在菜单旁边继续浮动。 */
+  .pet[data-menu-open] .pet-stage { animation-play-state: paused !important; }
+
+  .pet-body {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: grab;
+    touch-action: none;
+    transition: transform 160ms ease;
+  }
+
+  .pet-body:active { cursor: grabbing; }
+  .pet-body:hover { transform: translateY(-2px); }
+  .pet[data-dragging] .pet-body:hover { transform: none; }
+
+  .pet-body img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: 50% 100%;
+    opacity: 0;
+    transition: opacity 0.32s ease;
+    pointer-events: none;
+    -webkit-user-drag: none;
+  }
+
+  .pet-body img.is-on { opacity: 1; }
+  .pet-body img:not([src]) { visibility: hidden; }
+
+  .pet-glow {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 190px;
+    height: 190px;
+    margin: -95px 0 0 -95px;
+    border-radius: 50%;
+    background: radial-gradient(circle closest-side, rgb(123 92 214 / 0.16), transparent 100%);
+    pointer-events: none;
+  }
+
+  .pet-shadow {
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    width: 96px;
+    height: 9px;
+    margin-left: -48px;
+    border-radius: 50%;
+    background: rgb(20 40 60 / 0.12);
+    pointer-events: none;
+  }
+
+  .pet-bubble {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    z-index: 3;
+    width: max-content;
+    max-width: 216px;
+    margin: 0;
+    padding: 6px 11px;
+    transform: translateX(-50%);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: center;
+    box-shadow: 0 4px 14px rgb(20 40 60 / 0.12);
+    pointer-events: none;
+  }
+
+  .pet-bubble[hidden] { display: none; }
+
+  .pet-credit {
+    margin: 4px 0 0;
+    width: 208px;
+    margin-inline: -20px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+    text-align: center;
+    letter-spacing: 0;
+    white-space: normal;
+  }
+
+  .pet-credit summary {
+    list-style: none;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .pet-credit summary::-webkit-details-marker { display: none; }
+
+  .pet-credit summary::after {
+    content: '▸';
+    display: inline-block;
+    margin-left: 2px;
+    transition: transform 140ms ease;
+  }
+
+  .pet-credit[open] summary::after { transform: rotate(90deg); }
+
+  .pet-credit summary:hover { color: var(--accent); }
+
+  .pet-credit-more {
+    margin: 2px 0 0;
+    white-space: normal;
+  }
+
+  .pet-credit a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  .pet-credit a:hover { color: var(--accent); }
+
+  /* ---- 贴边：只露半个身子扒在视口左右边缘 ---- */
+  .pet[data-tucked='left'] { left: 0 !important; }
+  .pet[data-tucked='right'] { left: auto !important; right: 0; }
+  .pet[data-tucked] { width: 150px; }
+  /* 高度和正常状态一致，贴边不放大；只把图片贴到视口边、换成 edge 立绘。 */
+  .pet[data-tucked] .pet-figure { width: 150px; height: 200px; }
+  .pet[data-tucked] .pet-body { cursor: pointer; }
+  .pet[data-tucked] .pet-body img { object-position: 0% 100%; }
+  .pet[data-tucked='right'] .pet-body img { object-position: 100% 100%; }
+  .pet[data-tucked] .pet-bubble,
+  .pet[data-tucked] .pet-credit,
+  .pet[data-tucked] .pet-glow { display: none; }
+  .pet[data-tucked] .pet-stage { animation: none !important; }
+
+  /* ---- 菜单：fixed 定位，由脚本按视口空间放在宠物上/下方 ---- */
+  .pet-menu {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    width: 344px;
+    max-height: min(62vh, 480px);
+    overflow: hidden;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: 0 14px 36px rgb(20 40 60 / 0.18);
+  }
+
+  .pet-menu[hidden] { display: none; }
+
+  .pet-actions {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .pet-modes {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .pet-actions button,
+  .pet-mode {
+    padding: 7px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: none;
+    color: var(--ink);
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .pet-actions button:hover,
+  .pet-mode:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .pet-mode[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .pet-menu-title {
+    flex: 0 0 auto;
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  .pet-grid {
+    display: grid;
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .pet-pick {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 2px 5px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: none;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.3;
+    cursor: pointer;
+  }
+
+  .pet-pick img {
+    width: 44px;
+    height: auto;
+    max-height: 56px;
+    object-fit: contain;
+  }
+
+  .pet-pick:hover {
+    border-color: var(--line);
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+
+  .pet-pick[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  /* 当前正在展示的那一张：列表打开时自动滚到这里并描边。 */
+  .pet-pick.is-current {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  /* ---- 叫回按钮：桌宠去休息后出现 ---- */
+  .pet-recall {
+    position: fixed;
+    left: 20px;
+    bottom: 18px;
+    z-index: 50;
+    display: none;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgb(20 40 60 / 0.12);
+  }
+
+  @media (min-width: 1900px) {
+    .pet-recall { display: grid; }
+  }
+
+  .pet-recall[hidden] { display: none !important; }
+
+  .pet-recall:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .pet-recall svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* ---- 身体动作（移植自 CrossPet） ---- */
+  .pet-m-bob { animation: pet-bob 3.2s ease-in-out infinite; }
+  .pet-m-hop { animation: pet-bob-big 0.8s ease-in-out infinite; }
+  .pet-m-jump { animation: pet-jump 0.7s ease-in-out infinite; }
+  .pet-m-quick { animation: pet-bob-small 0.45s ease-in-out infinite; }
+  .pet-m-rock { animation: pet-rock 3s ease-in-out infinite; }
+  .pet-m-sway { animation: pet-rock 1.8s ease-in-out infinite; }
+  .pet-m-slow { animation: pet-bob-tiny 4.5s ease-in-out infinite; }
+  .pet-m-float { animation: pet-float 4.2s ease-in-out infinite; }
+  .pet-m-shake { animation: pet-shake 1.4s ease-in-out infinite; }
+  .pet-m-angry { animation: pet-angry 0.14s linear infinite; }
+  .pet-m-angry .pet-body img { filter: drop-shadow(0 0 7px rgb(255 60 30 / 0.75)) saturate(1.15); }
+  .pet-m-dizzy { animation: pet-dizzy 1.1s ease-in-out infinite; }
+  .pet-m-squish { animation: pet-squish 1.6s ease-in-out infinite; }
+  .pet-m-gift { animation: pet-gift 0.65s cubic-bezier(0.3, 1.6, 0.5, 1) 1, pet-bob-big 1.1s ease-in-out 0.65s infinite; }
+  .pet-m-jolt { animation: pet-jolt 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) 1, pet-bob 3.2s ease-in-out 0.55s infinite; }
+  .pet-m-dash { animation: pet-dash 2.2s ease-in-out forwards; }
+
+  @keyframes pet-bob { 50% { transform: translateY(-2.5%); } }
+  @keyframes pet-bob-big { 50% { transform: translateY(-5%); } }
+  @keyframes pet-bob-small { 50% { transform: translateY(-1.8%); } }
+  @keyframes pet-float {
+    0%, 100% { transform: translateY(-4%) rotate(-1.5deg); }
+    50% { transform: translateY(-10%) rotate(1.5deg); }
+  }
+  @keyframes pet-bob-tiny { 50% { transform: translateY(-0.8%) scale(1.01, 1.015); } }
+  @keyframes pet-jump {
+    0%, 100% { transform: translateY(0) scale(1.02, 0.98); }
+    50% { transform: translateY(-9%) scale(0.98, 1.02); }
+  }
+  @keyframes pet-rock {
+    0%, 100% { transform: rotate(-2.5deg); }
+    50% { transform: rotate(2.5deg); }
+  }
+  @keyframes pet-shake {
+    0%, 50%, 100% { transform: translateX(0); }
+    10% { transform: translateX(-3%); }
+    20% { transform: translateX(3%); }
+    30% { transform: translateX(-2%); }
+    40% { transform: translateX(2%); }
+  }
+  @keyframes pet-squish { 50% { transform: scale(0.96, 1.05); } }
+  @keyframes pet-gift {
+    0% { transform: translateY(3%) scale(1.05, 0.93); }
+    45% { transform: translateY(-9%) scale(0.97, 1.04); }
+    100% { transform: none; }
+  }
+  @keyframes pet-jolt {
+    0% { transform: translate(0, 0) rotate(0); }
+    25% { transform: translate(-3%, -4%) rotate(-4deg) scale(0.97, 1.04); }
+    60% { transform: translate(1%, 0) rotate(1.5deg); }
+    100% { transform: none; }
+  }
+  @keyframes pet-angry {
+    0%, 100% { transform: translate(0, 0); }
+    25% { transform: translate(-1.2%, 0.4%); }
+    50% { transform: translate(1.2%, -0.4%); }
+    75% { transform: translate(-0.8%, -0.3%); }
+  }
+  @keyframes pet-dizzy {
+    0%, 100% { transform: rotate(-6deg); }
+    50% { transform: rotate(6deg); }
+  }
+  @keyframes pet-dash {
+    0%, 55% { transform: none; }
+    100% { transform: translateX(28%) rotate(4deg); opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pet-stage { animation: none !important; }
+    .pet-body,
+    .pet-body img { transition: none; }
+  }
+</style>
+
+<script>
+  import { initMascot } from '../lib/mascot-pet';
+
+  initMascot();
+</script>

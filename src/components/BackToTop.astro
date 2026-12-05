@@ -1,0 +1,38 @@
+---
+/**
+ * 回到顶部按钮与滚动目标计算。
+ * 文章页以目录的吸顶位置为落点，其它页面落在页头下方。
+ */
+---
+<button class="back-to-top" type="button" data-back-to-top aria-label="回到顶部" title="回到顶部" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg>
+</button>
+
+<script>
+  import { backToTopTarget } from '../lib/article-top';
+
+  const toTop = document.querySelector<HTMLButtonElement>('[data-back-to-top]');
+  if (toTop) {
+    let ticking = false;
+    const sync = () => {
+      ticking = false;
+      toTop.hidden = window.scrollY < 600;
+    };
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!ticking) {
+          ticking = true;
+          window.requestAnimationFrame(sync);
+        }
+      },
+      { passive: true },
+    );
+    toTop.addEventListener('click', () => {
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: backToTopTarget(), behavior: reduce ? 'auto' : 'smooth' });
+      toTop.blur();
+    });
+    sync();
+  }
+</script>

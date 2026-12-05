@@ -11,3 +11,5 @@ pagefind/
 Thumbs.db
 *.log
 .idea/
+# oil-ui 预览/评审产物（截图、报告），不随源码发布
+.oil-ui/

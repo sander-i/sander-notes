@@ -1,0 +1,34 @@
+---
+/**
+ * 从站内其它页面进入文章时，把初始位置放在目录吸顶、标题可见处。
+ * 刷新保持页面顶部；前进后退与直接打开沿用浏览器自身位置。
+ */
+---
+<script>
+  import { backToTopTarget } from '../lib/article-top';
+
+  const navEntry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  const navType = navEntry?.type;
+  const fromSameSite = (() => {
+    try {
+      return Boolean(document.referrer) && new URL(document.referrer).origin === location.origin
+        && !document.referrer.includes(location.pathname);
+    } catch {
+      return false;
+    }
+  })();
+  const isFreshEntry = navType === 'navigate' && fromSameSite;
+
+  if (isFreshEntry && !location.hash && document.querySelector('.article')) {
+    // 等一帧，确保字体与布局稳定后再量目录位置，避免算偏。
+    // 必须用 instant：html 上有 scroll-behavior: smooth，auto 会继承成动画，
+    // 入场时滚动与浏览器自身的恢复位置叠加会来回晃。
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: backToTopTarget(), behavior: 'instant' });
+    });
+  } else if (navType === 'reload' && document.querySelector('.article')) {
+    // 刷新时浏览器会恢复上次滚动位置，这里显式回到顶部，避免「刷新后自己往下跳」。
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+</script>
