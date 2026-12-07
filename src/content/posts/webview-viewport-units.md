@@ -1,6 +1,6 @@
 ---
 title: WebView 里视口单位到底量的是什么
-description: 同一个 100vh 在浏览器和 WebView 里可能量出三个不同的盒子。梳理 initial / layout / visual viewport 的区别、svh/lvh/dvh 四个变体的规范定义、Android 108 与 iOS 27.3 的关键分水岭、viewport meta 被 WebSettings 关掉的后果，以及键盘、安全区、字号三个容易踩的坑。
+description: 同一个 100vh 在浏览器和 WebView 里可能量出三个不同的盒子。梳理 initial / layout / visual viewport 的区别、svh/lvh/dvh 四个变体的规范定义、Android 108 与 iOS 27.3 的关键分水岭、viewport meta 被 WebSettings 关掉的后果，以及键盘、安全区、字号三个坑。附一台 WebView 103 + Chrome 157 真机的逐项实测数据。
 pubDate: 2026-12-06T23:40:00+08:00
 tags: [WebView, CSS, 移动端]
 ---
@@ -87,10 +87,11 @@ iOS 侧 WKWebView 没有等价的开关，`<meta name="viewport">` 正常生效�
 
 规范还规定 `VirtualKeyboard.overlaysContent` 优先级更高：一旦 JS 把它设为 `true`，`interactive-widget` 的取值被忽略；设回 `false` 后 meta 的取值重新生效。
 
-Chrome 平台状态页对 Android 108 的说明是：Android 软键盘**默认改为缩小 visual viewport 而不是 initial containing block**，并新增 `interactive-widget` 让作者退回旧行为。也就是说：
+Chrome 平台状态页对 Android 108 的说明是：Android 软键盘**默认改为缩小 visual viewport 而不是 initial containing block**，并新增 `interactive-widget` 让作者退回旧行为。要分清这话在浏览器和 WebView 里各指什么：
 
-- Android WebView 108 之前：键盘弹出 → 布局视口变小 → `100vh` 跟着变矮。
-- Android WebView 108 及之后：键盘弹出 → 布局视口不变 → `100vh` 不动，键盘遮挡下方内容。
+- **Chrome 浏览器（Android 108 之前）**：键盘弹出 → 布局视口变小 → `100vh` 跟着变矮。
+- **Chrome 浏览器（Android 108 及之后）**：键盘弹出 → 布局视口不变 → `100vh` 不动，键盘遮挡下方内容。
+- **WebView**：键盘会不会改布局视口，首先取决于宿主 `windowSoftInputMode`（见下一节）；实测 WebView 103 在 `adjustPan`/`adjustNothing` 下 `vh` 完全不变。`interactive-widget` 在 WebView 108 起才生效（见第十节实测）。
 
 如果页面依赖「键盘弹出时底部按钮被推上去」，这个变化会直接让功能坏掉，必须显式写 `interactive-widget=resizes-content`。
 
@@ -265,15 +266,54 @@ function probeHeight(value) {
 
 iOS WebView 没有 `chrome://inspect`，用 Safari 的「开发」菜单连真机，或者直接在页面里把结果渲染出来。
 
-## 十、速查
+## 十、真机实测记录
+
+以上结论里，哪些是规范/文档推导，哪些是实测，分开列。测试机：vivo V2312A，Android 13（API 33），1080×2388 @480dpi，CSS 视口 360×796，dpr 3。系统 WebView **103.0.5060.129**，同机 Chrome **157.0.8103.14**。
+
+页面用最小 WebView 宿主加载，`<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`，通过 JS 桥把 `innerHeight`、`documentElement.clientHeight`、`visualViewport.height` 和 `100vh`/`100svh`/`100lvh`/`100dvh` 的实测高度打到 logcat。
+
+**WebView 103（低于 108），键盘压缩与否由 `windowSoftInputMode` 决定：**
+
+| `windowSoftInputMode` | 键盘前 innerH | 键盘后 innerH | 键盘后 vvH | `vh` |
+|---|---|---|---|---|
+| `adjustResize` (16) | 764 | **480** | 480 | 764 → 480 |
+| `adjustPan` (32) | 764 | 764 | **764** | 764 不变 |
+| `adjustNothing` (48) | 764 | 764 | **764** | 764 不变 |
+
+三点结论：
+
+1. **WebView 103 完全忽略 `interactive-widget`。** `resizes-visual`、`resizes-content`、`overlays-content` 三个变体与不写该键的结果逐项相同，键盘弹出后一律是 `inner=360x480`。版本门槛是真的。
+2. **「键盘压缩布局视口」不是 WebView 的默认行为，是宿主 `adjustResize` 的结果。** 换成 `adjustPan`/`adjustNothing`，`innerHeight` 和 `vh` 都不动。
+3. **`adjustPan` 下 `visualViewport.height` 也不缩。** 键盘已经盖住下半屏，`vvH` 仍是 764。这意味着用 `visualViewport` 兜底的 JS 方案在 `adjustPan` 下同样失效——它只能反映 UA 报告的视口，不知道键盘实际在哪。
+
+其他实测：
+
+| 项 | WebView 103 | Chrome 157（同机） |
+|---|---|---|
+| `svh` / `lvh` / `dvh` | 不支持，三者算出来全是 0 | `svh=708`、`lvh=764`、`dvh=708` |
+| `vh` | 764 | 764（等于 `lvh`） |
+| `viewport-fit=cover` 下 `env(safe-area-inset-top/bottom)` | 0 / 0 | 0 / 0 |
+| 默认键盘行为 | 布局视口随窗口缩（`adjustResize`） | 只缩 visual viewport：`vvH` 708 → 423.7，`innerH`/`vh`/`svh`/`dvh` 全不动 |
+| `interactive-widget=resizes-content` + 键盘 | 无变化（不支持该键） | `innerH` 708 → 423，`vh` 764 → 479.7，`svh`/`dvh` 708 → 423.7 |
+| `interactive-widget=overlays-content` + 键盘 | 无变化（不支持该键） | 全部不变，键盘浮在内容上 |
+| `useWideViewPort` | `false` 时 meta 被忽略，`innerW=360`；`true` 且 meta `width=980, initial-scale=0.36` 时 `inner=1000x2122`，`scale=0.36` | 不适用 |
+
+关于 Chrome 的 `vh`：同机 Chrome 里 `vh=764`，而页面实际可见高度是 708。差的 56 CSS px 就是地址栏。`svh` 量的才是 708。这正好印证第二节：`vh` 属于 large viewport。
+
+两处**未验证**：
+
+- **Android WebView 108+ 的键盘行为**没有实机可测（这台机器停留在 103）。「108 起默认改为 `resizes-visual`」来自 Chrome Platform Status 的描述，不是实测。
+- **iOS 全系列**没有可用的 Mac + 真机链路，全部结论来自规范与 BCD。
+
+## 十一、速查
 
 | 问题 | 结论 |
 |---|---|
 | `vh` 量的是什么 | 布局视口（large viewport）高度，不是屏幕、不是可见区 |
 | 想不被键盘遮住 | `svh` |
 | 想严格填满 | `dvh`，接受重排 |
-| 想让键盘压缩布局 | `interactive-widget=resizes-content`，Android 108+ / iOS 27.3+ |
-| Android 108 之前 | 键盘默认压缩布局视口，升级后行为反转 |
+| 想让键盘压缩布局 | `interactive-widget=resizes-content`，Android WebView 108+ / iOS 27.3+ |
+| WebView 里 `vh` 变了 | 先查宿主 `windowSoftInputMode`：`adjustResize` 才会缩布局视口 |
 | meta 不生效 | 查 `setUseWideViewPort` 与 `setLoadWithOverviewMode` |
 | 键盘仍改变 `vh` | 查原生 `windowSoftInputMode` |
 | 刘海遮挡 | `viewport-fit=cover` + `env(safe-area-inset-*)`，Android 需 135+ |
