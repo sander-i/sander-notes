@@ -1,0 +1,255 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light" data-base="/"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="description" content="从软件开发视角理解 CPU 缓存一致性与 MESI 协议。"><meta name="generator" content="Astro"><title>CPU的可见性 | Sander 的博客</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="canonical" href="https://sander-notes.sander-o.workers.dev/posts/cpu_visibility/"><meta property="og:type" content="article"><meta property="og:site_name" content="Sander 的博客"><meta property="og:title" content="CPU的可见性 | Sander 的博客"><meta property="og:description" content="从软件开发视角理解 CPU 缓存一致性与 MESI 协议。"><meta property="og:url" content="https://sander-notes.sander-o.workers.dev/posts/cpu_visibility/"><meta name="twitter:card" content="summary"><link rel="alternate" type="application/rss+xml" title="Sander 的博客" href="/rss.xml"><link rel="sitemap" href="/sitemap-index.xml"><script>
+      (() => {
+        const stored = localStorage.getItem('theme');
+        const preference = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = stored || preference;
+      })();
+    </script><script>(function(){const basePath = "";
+
+          window.goatcounter = {
+            path: function (p) {
+              var path = p || '/';
+              if (basePath && (path === basePath || path.indexOf(basePath + '/') === 0)) {
+                path = path.slice(basePath.length) || '/';
+              }
+              return '/' + location.hostname + path;
+            },
+          };
+        })();</script><script async src="//gc.zgo.at/count.js" data-goatcounter="https://sander.goatcounter.com/count"></script><link rel="stylesheet" href="/_astro/BaseLayout.BA0Rio0G.css"></head><body><a class="skip-link" href="#main">跳到正文</a><div class="site-shell"><header class="site-header"><a class="wordmark" href="/" aria-label="Sander 首页" data-wordmark><span class="wordmark-letter" aria-hidden="true" data-letter="S" style="--i:0">S</span><span class="wordmark-letter" aria-hidden="true" data-letter="a" style="--i:1">a</span><span class="wordmark-letter" aria-hidden="true" data-letter="n" style="--i:2">n</span><span class="wordmark-letter" aria-hidden="true" data-letter="d" style="--i:3">d</span><span class="wordmark-letter" aria-hidden="true" data-letter="e" style="--i:4">e</span><span class="wordmark-letter" aria-hidden="true" data-letter="r" style="--i:5">r</span></a><div class="header-search" data-header-search><form class="header-search__form" role="search" action="/search/" method="get"><input class="header-search__input" type="search" name="q" placeholder="搜索文章" aria-label="搜索文章" autocomplete="off" spellcheck="false"><button class="header-search__clear" type="button" aria-label="清除搜索内容" data-header-search-clear hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></form><div class="header-search__panel" data-header-search-panel hidden></div></div><nav aria-label="主导航"><a href="/posts/">文章</a><a href="/rss/">RSS</a><button class="theme-toggle" type="button" aria-label="切换深色模式" aria-pressed="false" title="切换深色模式"><svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg><svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 15.3A8.6 8.6 0 0 1 8.7 3.6 8.7 8.7 0 1 0 20.4 15.3Z"></path></svg></button></nav></header><script type="module">var e=document.querySelector(`[data-wordmark]`);if(e){let t=e.querySelectorAll(`.wordmark-letter`),n=420+Math.max(0,t.length-1)*85,r=0,i=()=>{matchMedia(`(prefers-reduced-motion: reduce)`).matches||(window.clearTimeout(r),e.classList.remove(`is-glowing`),e.offsetWidth,e.classList.add(`is-glowing`),r=window.setTimeout(()=>e.classList.remove(`is-glowing`),n+40))};e.addEventListener(`pointerenter`,i),e.addEventListener(`focus`,i)}</script><script type="module">var e=(function(){let e=typeof document<`u`&&document.createElement(`link`).relList;return e&&e.supports&&e.supports(`modulepreload`)?`modulepreload`:`preload`})(),t=function(e){return`/`+e},n={},r=function(e){return e.pathname.endsWith(`.css`)},i=function(e,t,n){if(t in e)return e[t];let r=n();if(!r){e[t]=void 0;return}let i=r.then(()=>{e[t]=void 0},n=>{throw e[t]=void 0,n});return e[t]=i,i},a=function(a,o,s){let c=Promise.resolve();if(o&&o.length>0){let a,l=document.querySelector(`meta[property=csp-nonce]`),u=l?.nonce||l?.getAttribute(`nonce`);function d(e){return Promise.all(e.map(e=>Promise.resolve(e).then(e=>({status:`fulfilled`,value:e}),e=>({status:`rejected`,reason:e}))))}function f(e){return import.meta.resolve?new URL(import.meta.resolve(e)):new URL(e,import.meta.url)}c=d(o.map(o=>{o=t(o,s);let c=f(o),l=r(c);return i(n,c.href,()=>{if(a===void 0){a={all:new Set,styles:new Set};let e=document.getElementsByTagName(`link`);for(let t=e.length-1;t>=0;t--){let n=e[t];a.all.add(n.href),n.rel===`stylesheet`&&a.styles.add(n.href)}}if((l?a.styles:a.all).has(c.href))return;let t=document.createElement(`link`);if(t.rel=l?`stylesheet`:e,l||(t.as=`script`),t.crossOrigin=``,t.href=c.href,u&&t.setAttribute(`nonce`,u),document.head.appendChild(t),l)return new Promise((e,n)=>{let r=i=>{t.removeEventListener(`load`,r),t.removeEventListener(`error`,r),i.type===`error`?n(Error(`Unable to preload CSS for ${c}`)):e(i)};t.addEventListener(`load`,r),t.addEventListener(`error`,r)})})}).filter(e=>e!==void 0))}function l(e){let t=new Event(`vite:preloadError`,{cancelable:!0});if(t.payload=e,window.dispatchEvent(t),!t.defaultPrevented)throw e}return c.then(e=>{for(let t of e||[])t.status===`rejected`&&l(t.reason);return a().catch(l)})},o=document.querySelector(`[data-header-search]`),s=o?.querySelector(`.header-search__input`),c=o?.querySelector(`[data-header-search-panel]`),l=o?.querySelector(`[data-header-search-clear]`);if(o&&s&&c){let e=document.documentElement.dataset.base||`/`,t=null,n=``,r=``,i=0,u=0,d=e=>e.replace(/&/g,`&amp;`).replace(/</g,`&lt;`).replace(/>/g,`&gt;`).replace(/"/g,`&quot;`),f=()=>(t||=a(()=>import(`${e}pagefind/pagefind.js`).then(e=>e),[]).catch(()=>null),t),p=()=>o.classList.contains(`is-active`),m=e=>{r=e,p()&&(c.innerHTML=e,c.hidden=!1)},h=async e=>{let t=++u,r=await f();if(!r){m(`<p class="header-search__status">搜索索引暂不可用。</p>`);return}let a=await r.debouncedSearch(e,{},180);if(!a||t!==u)return;let o=a.results.slice(0,8),s=await Promise.all(o.map(e=>e.data()));if(t!==u)return;if(n=e,i=a.results.length,!s.length){m(`<p class="header-search__status">没有找到“${d(e)}”相关内容</p>`);return}let c=s.map(e=>`<li class="header-search__result"><a href="${d(e.url)}">
+            <span class="header-search__result-title">${d(e.meta?.title??e.url)}</span>
+            ${e.excerpt?`<span class="header-search__result-excerpt">${e.excerpt}</span>`:``}
+          </a></li>`).join(``);m(`<ul class="header-search__results">${c}</ul>`+(i>8?`<p class="header-search__status">共 ${i} 篇，仅显示前 8 篇</p>`:``))},g=()=>{o.classList.remove(`is-active`),c.hidden=!0},_=()=>{u+=1,n=``,r=``,i=0,c.innerHTML=``,c.hidden=!0},v=()=>{l&&(l.hidden=s.value.length===0)},y=()=>{o.classList.add(`is-active`),!r||c.innerHTML===r?r&&(c.hidden=!1):(c.innerHTML=r,c.hidden=!1)};s.addEventListener(`focus`,y),o.addEventListener(`pointerdown`,y),s.addEventListener(`input`,()=>{v();let e=s.value.trim();e?(o.classList.add(`is-active`),e===n&&r?(c.innerHTML=r,c.hidden=!1):(c.hidden=!1,c.innerHTML=`<p class="header-search__status">搜索中…</p>`,h(e))):_()}),s.addEventListener(`keydown`,e=>{e.key===`Escape`&&(e.preventDefault(),g(),s.blur())}),s.form?.addEventListener(`submit`,e=>e.preventDefault()),l?.addEventListener(`click`,()=>{s.value=``,v(),_(),s.focus()}),document.addEventListener(`pointerdown`,e=>{let t=e.target;t&&!o.contains(t)&&g()}),v()}</script><script type="module">var e=document.querySelector(`.theme-toggle`),t=()=>{if(!e)return;let t=document.documentElement.dataset.theme===`dark`,n=t?`切换浅色模式`:`切换深色模式`;e.setAttribute(`aria-pressed`,String(t)),e.setAttribute(`aria-label`,n),e.title=n};t();var n=e=>{document.documentElement.dataset.theme=e,localStorage.setItem(`theme`,e),t(),window.dispatchEvent(new CustomEvent(`themechange`,{detail:{theme:e}}))};e?.addEventListener(`click`,()=>{let t=document.documentElement.dataset.theme===`dark`?`light`:`dark`,r=document,i=matchMedia(`(prefers-reduced-motion: reduce)`).matches;if(!r.startViewTransition||i){n(t);return}let a=e.getBoundingClientRect(),o=a.left+a.width/2,s=a.top+a.height/2,c=Math.hypot(Math.max(o,innerWidth-o),Math.max(s,innerHeight-s)),l=document.documentElement;l.style.setProperty(`--theme-x`,`${o}px`),l.style.setProperty(`--theme-y`,`${s}px`),l.style.setProperty(`--theme-r`,`${c}px`);let u=t===`light`?`in`:`out`;l.dataset.themeDir=u,r.startViewTransition(()=>n(t)).finished.finally(()=>{l.dataset.themeDir===u&&delete l.dataset.themeDir})});</script><main id="main"><div class="article-layout article-layout--with-toc"><aside class="toc" data-toc><button class="toc-reveal" type="button" data-toc-reveal aria-label="展开目录" title="展开目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"></path></svg></button><div class="toc-head"><p class="toc-title">目录</p><div class="toc-actions"><button class="toc-toggle" type="button" data-toc-collapse-all aria-label="折叠全部子目录" title="折叠全部子目录" aria-pressed="false"><svg class="toc-icon-fold" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 11 5-5 5 5"></path><path d="m7 18 5-5 5 5"></path></svg><svg class="toc-icon-unfold" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6 5 5 5-5"></path><path d="m7 13 5 5 5-5"></path></svg></button><button class="toc-toggle" type="button" data-toc-collapse aria-label="隐藏目录" title="隐藏目录" aria-pressed="false"><svg class="toc-icon-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-5.6 9.5-5.6S21.5 12 21.5 12s-3.6 5.6-9.5 5.6S2.5 12 2.5 12Z"></path><circle cx="12" cy="12" r="2.6"></circle></svg><svg class="toc-icon-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-5.6 9.5-5.6S21.5 12 21.5 12s-3.6 5.6-9.5 5.6S2.5 12 2.5 12Z"></path><circle cx="12" cy="12" r="2.6"></circle><path d="M4 4l16 16"></path></svg></button></div></div><nav class="toc-nav" aria-label="文章目录"><ol><li class="toc-group" data-toc-group><div class="toc-row"><button class="toc-caret" type="button" data-toc-caret aria-expanded="true" aria-label="收起「CPU与主内存？」的子目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><a href="#cpu与主内存">CPU与主内存？</a></div><ol class="toc-children" data-toc-children><li class="toc-h3"><a href="#cpu组成">CPU组成</a></li><li class="toc-h3"><a href="#主内存">主内存</a></li></ol></li><li class="toc-group" data-toc-group><div class="toc-row"><button class="toc-caret" type="button" data-toc-caret aria-expanded="true" aria-label="收起「缓存不一致问题？」的子目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><a href="#缓存不一致问题">缓存不一致问题？</a></div><ol class="toc-children" data-toc-children><li class="toc-h3"><a href="#cpu工作模式">CPU工作模式</a></li><li class="toc-h3"><a href="#缓存不一致问题是怎么发生的">缓存不一致问题是怎么发生的？</a></li></ol></li><li class="toc-group" data-toc-group><div class="toc-row"><button class="toc-caret" type="button" data-toc-caret aria-expanded="true" aria-label="收起「MESI协议？」的子目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><a href="#mesi协议">MESI协议？</a></div><ol class="toc-children" data-toc-children><li class="toc-h3"><a href="#总线嗅探与总线广播">总线嗅探与总线广播？</a></li><li class="toc-h3"><a href="#mesi协议是怎么解决缓存不一致问题的">MESI协议是怎么解决缓存不一致问题的？</a></li></ol></li><li class="toc-group" data-toc-group><div class="toc-row"><button class="toc-caret" type="button" data-toc-caret aria-expanded="true" aria-label="收起「Write Buffer 写缓冲区？」的子目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><a href="#write-buffer-写缓冲区">Write Buffer 写缓冲区？</a></div><ol class="toc-children" data-toc-children><li class="toc-h3"><a href="#写缓冲区的工作模式">写缓冲区的工作模式</a></li><li class="toc-h3"><a href="#写缓冲区的缓存不一致问题">写缓冲区的缓存不一致问题？</a></li><li class="toc-h3"><a href="#失效广播">失效广播</a></li></ol></li></ol></nav></aside><script type="module">var e=Array.from(document.querySelectorAll(`.toc a`)),t=Array.from(document.querySelectorAll(`.prose h2[id], .prose h3[id]`)),n=document.querySelector(`[data-toc]`),r=document.querySelector(`[data-toc-collapse]`),i=document.querySelector(`[data-toc-reveal]`),a=Array.from(document.querySelectorAll(`[data-toc-caret]`)),o=document.querySelector(`[data-toc-collapse-all]`),s=Array.from(document.querySelectorAll(`[data-toc-group]`)),c=e=>e.querySelector(`[data-toc-caret]`),l=(e,t)=>{let n=c(e);n&&(n.setAttribute(`aria-expanded`,String(t)),e.classList.toggle(`is-collapsed`,!t))},u=()=>{if(!o)return;let e=s.filter(e=>c(e)),t=e.length>0&&e.every(e=>e.classList.contains(`is-collapsed`)),n=t?`展开全部子目录`:`折叠全部子目录`;o.setAttribute(`aria-pressed`,String(t)),o.setAttribute(`aria-label`,n),o.title=n};if(e.length>0&&t.length>0){let n=!1,r=0,i=``,a=t=>{for(let n of e)n.getAttribute(`href`)===`#`+t?n.setAttribute(`aria-current`,`location`):n.removeAttribute(`aria-current`)},o=()=>{if(n=!1,performance.now()<r)return;if(i){a(i);return}let e=Math.max(120,window.innerHeight*.35),o=``;for(let n of t)if(n.getBoundingClientRect().top<=e)o=n.id;else break;a(o)},s=()=>{n||(n=!0,window.requestAnimationFrame(o))};for(let t of e)t.addEventListener(`click`,()=>{let e=(t.getAttribute(`href`)??``).replace(/^#/,``);i=e,a(e),r=performance.now()+1500,window.setTimeout(()=>{r=0,o()},1500)});window.addEventListener(`scroll`,()=>{i&&performance.now()>=r&&(i=``),s()},{passive:!0});for(let e of[`wheel`,`touchstart`])window.addEventListener(e,()=>i=``,{passive:!0});o()}for(let e of a)e.addEventListener(`click`,()=>{let t=e.closest(`[data-toc-group]`),n=e.getAttribute(`aria-expanded`)!==`false`;t instanceof HTMLElement&&l(t,!n),u()});if(o?.addEventListener(`click`,()=>{let e=o.getAttribute(`aria-pressed`)!==`true`;for(let t of s)l(t,!e);u()}),u(),n&&r&&i){let e=e=>{n.classList.toggle(`is-hidden`,e),r.setAttribute(`aria-pressed`,String(e)),r.setAttribute(`aria-label`,e?`显示目录`:`隐藏目录`),r.title=e?`显示目录`:`隐藏目录`};e(!1),r.addEventListener(`click`,()=>{let t=!n.classList.contains(`is-hidden`);e(t),t?(r.blur(),n.matches(`:hover`)&&n.classList.add(`is-hover-locked`)):(i.blur(),n.classList.remove(`is-hover-locked`))}),n.addEventListener(`pointerleave`,()=>n.classList.remove(`is-hover-locked`)),i.addEventListener(`click`,()=>{e(!1),r.focus()})}</script><article class="article" data-pagefind-body><a class="article-back" href="/" aria-label="返回首页" title="返回首页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 6-6m-6 6 6 6"></path></svg><span>返回</span></a><header class="article-header"><h1>CPU的可见性</h1><div class="article-meta"><time datetime="2025-07-09T15:32:04.000Z">2025年7月9日</time><ul class="tag-list" aria-label="文章标签"><li>cpu</li></ul></div><p class="article-description">从软件开发视角理解 CPU 缓存一致性与 MESI 协议。</p><p class="article-views"><span data-goatcounter-views data-code="sander" data-hosts="sander.hostless.site,sander-notes.sander-o.workers.dev,sander.cloudzyro.app,sander-i.github.io" data-path="/posts/cpu_visibility/"></span></p></header><div class="prose"><p>声明</p>
+<ul>
+<li>本文内容提到的<strong>CPU</strong>仅指市面上<strong>主流</strong>的<strong>CPU</strong>，并非所有的<strong>CPU</strong>都是这种结构与处理方式</li>
+<li>本文内容对<strong>CPU</strong>的<strong>结构</strong>仅提及<strong>软件开发</strong>所需要了解的部分</li>
+<li>本文内容提供给软件开发扩展底层原理</li>
+</ul>
+<p><strong>文章中用到的名词对应解释</strong></p>
+<table>
+<thead>
+<tr>
+<th>名词</th>
+<th>解释</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>缓冲区（WriteBuffer）</td>
+<td>用来帮助 cpu 执行需要写入到 L1、L2、L3 高速缓存的写入操作</td>
+</tr>
+<tr>
+<td>L1、L2、L3（高速缓存）</td>
+<td>cpu 自身硬件提供的高速缓存，用来提高 cpu 访问缓存的效率</td>
+</tr>
+<tr>
+<td>缓存（Cache）</td>
+<td>通常情况下用于短暂存储数据，当不需要使用时就把数据清理掉</td>
+</tr>
+<tr>
+<td>缓存行（Cache Line）</td>
+<td>缓存被分成很多相同大小的块，这些块被称为缓存行。常用 cpu 高速缓存的缓存行大小为 64 字节</td>
+</tr>
+<tr>
+<td>缓存空间（Cache Space）</td>
+<td>与缓存是同一性质，不同称呼罢了</td>
+</tr>
+<tr>
+<td>独享（Exclusive）</td>
+<td>只有自己在用</td>
+</tr>
+<tr>
+<td>共享（Share）</td>
+<td>大家一起使用</td>
+</tr>
+<tr>
+<td>内存（Memory）</td>
+<td>内存条中用来在系统运行时存数据的空间</td>
+</tr>
+<tr>
+<td>主内存（Main Memory）</td>
+<td>所有内存条中的空间合并到一起称为主内存</td>
+</tr>
+<tr>
+<td>DMA（Cache-Coherent DMA）</td>
+<td>实现外设与内存直接进行数据传输‌，从而‌降低CPU的占用率并提升数据传输效率</td>
+</tr>
+<tr>
+<td>总线嗅探（Bus Snooping）</td>
+<td>每个CPU核心会持续监听总线上的所有事务</td>
+</tr>
+<tr>
+<td>总线广播（Bus Broadcasting）</td>
+<td>当某个CPU核心需要修改共享数据时，通过总线向所有其他核心发送通知</td>
+</tr>
+</tbody>
+</table>
+<h2 id="cpu与主内存">CPU与主内存？</h2>
+<h3 id="cpu组成">CPU组成</h3>
+<p>CPU中有 <strong>寄存器、写缓冲区、L1、L2、L3</strong> 等</p>
+<h4 id="写缓冲区">写缓冲区</h4>
+<p>CPU厂商为了进一步提高CPU的写入效率在 <strong>L1</strong> 与 <strong>CPU核心</strong> 之间加入了 <strong>写缓冲区</strong></p>
+<p>当CPU需要对 <strong>L1、L2、L3</strong> 的 <strong>缓存行</strong> 进行写操作时，部分写操作会交由 <strong>写缓冲区</strong> 执行写操作到 <strong>L1、L2、L3</strong></p>
+<h4 id="高速缓存">高速缓存</h4>
+<p>由于<strong>CPU</strong>的<strong>执行效率</strong>远胜于<strong>主存</strong>执行读写的<strong>操作效率</strong>，<strong>CPU厂商</strong>为了提高<strong>CPU</strong>的<strong>读写性能</strong>在<strong>CPU</strong>中加入了<strong>高速缓存</strong>，<strong>高速缓存</strong>介于<strong>CPU</strong>与<strong>主存</strong>之间，用于提高<strong>CPU</strong>的读写性能</p>
+<p>L1 到 L3 数字越小离 <strong>CPU</strong> 越近，执行效率越高，<strong>缓存空间</strong> 越小</p>
+<p>L1 和 L2 缓存是单个 <strong>CPU核心</strong> 独享的 <strong>缓存空间</strong></p>
+<p>L3 是所有 <strong>CPU核心</strong> 共享的 <strong>缓存空间</strong></p>
+<p>高速缓存 <strong>L1、L2、L3</strong> 并非是一个完整的<strong>缓存空间</strong>，而是被分成大小相同的 <strong>缓存行</strong> ，目前市面上主流的 <strong>缓存行</strong> 大小为 <strong>64 字节</strong></p>
+<h3 id="主内存">主内存</h3>
+<p>所有物理内存条的 <strong>内存</strong> 合并到一起统称为 <strong>主内存</strong>，简称 <strong>主存</strong></p>
+<h4 id="cpu与主内存大致结构示意">CPU与主内存大致结构示意</h4>
+<ul>
+<li>CPU
+<ul>
+<li>CPU 核心（<strong>多个</strong>）
+<ul>
+<li>写缓冲区（WriteBuffer）</li>
+<li>L1（高速缓存）</li>
+<li>L2（高速缓存）</li>
+</ul>
+</li>
+<li>CPU 核心 2
+<ul>
+<li>写缓冲区（WriteBuffer）</li>
+<li>L1（高速缓存）</li>
+<li>L2（高速缓存）</li>
+</ul>
+</li>
+<li>L3（高速缓存）</li>
+</ul>
+</li>
+<li>主内存（Main Memory）</li>
+</ul>
+<h2 id="缓存不一致问题">缓存不一致问题？</h2>
+<p>CPU单核情况下使用<strong>DMA</strong>（直接内存访问）会导致的内存与缓存不一致</p>
+<ol>
+<li>选择带缓存一致性的<strong>DMA（Cache-Coherent DMA）</strong>，自动维护缓存与内存一致性</li>
+<li>选择在<strong>DMA</strong>操作前后，调用 <code>flush_cache()</code> 或 <code>invalidate_cache()</code> 等指令手动同步</li>
+</ol>
+<h3 id="cpu工作模式">CPU工作模式</h3>
+<p>CPU在单核情况下通常是不会发生缓存不一致问题的，所以这里介绍的是CPU多核模式</p>
+<p>cpu 创建变量时会依次写入 L1、L2、L3、主内存。
+cpu 获取变量时会依次访问 L1、L2、L3、主内存，拿到变量时尝试依次写入到 L3、L2、L1 中</p>
+<h3 id="缓存不一致问题是怎么发生的">缓存不一致问题是怎么发生的？</h3>
+<p>当我们在代码中创建变量 a = 1 时，CPU 将变量写入到主存中，这时 cpu 自身已经缓存了一份变量 a 的值</p>
+<p>当另外一个线程通过 cpu 2 获取变量 a 的值时，它会和 cpu 1 一样的工作模式，从 L3 中获取变量 a 并尝试依次写入 L2、L1</p>
+<p>在上述操作中 cpu 1、cpu 2 均将变量 a 的值缓存到了自身<strong>独享</strong>的<strong>高速缓存</strong>中时，某个线程通过 cpu 1 修改变量 a = 2，这时 cpu 2 缓存的变量 a 还是原来的 1，当有新线程通过 cpu 2 获取变量 a 时拿到的数据就是 <strong>脏数据</strong>（因为变量 a 最新的值还在 cpu 1 的高速缓存中）</p>
+<h2 id="mesi协议">MESI协议？</h2>
+<ul>
+<li>
+<p><strong>M（Modified）缓存行被当前核心修改，与主内存不一致</strong></p>
+<p>当前核心修改缓存行时通过总线广播通知其他核心缓存行标记为 I 失效
+当前核心访问标记 M 缓存行时，直接进行操作
+其他核心访问 M 缓存行时，会等当前核心将 M 缓存行同步主存，然后获取并将当前缓存行与其他缓存行都标记为 S 共享
+当前核心高速缓存空间不足时会将标记为 M 的缓存行同步主存</p>
+</li>
+<li>
+<p><strong>E（Exclusive）缓存行仅当前核心持有，与主内存一致</strong></p>
+<p>核心访问标记 E 的缓存行时无需任何处理
+当其他核心缓存行与主存不一致时(标记为 I 失效)，当前缓存行保持 E 独享</p>
+</li>
+<li>
+<p><strong>S（Shared）缓存行被多个核心持有，与主内存一致</strong></p>
+<p>核心访问标记 S 缓存行时无需任何处理</p>
+</li>
+<li>
+<p><strong>I（Invalid）缓存行无效，需要从主内存中重新获取</strong></p>
+<p>核心访问标记 I 的缓存行时，会等 M 缓存行的核心同步主存，然后通过主存更新当前缓存行 S 共享</p>
+</li>
+</ul>
+<h3 id="总线嗅探与总线广播">总线嗅探与总线广播？</h3>
+<h4 id="总线嗅探bus-snooping">总线嗅探（Bus Snooping）</h4>
+<p>每个CPU核心会持续监听总线上的所有事务（如读/写请求、无效化命令等），并根据监听到的消息更新本地缓存行的状态或数据。</p>
+<ul>
+<li>检测其他核心对<strong>共享数据 S</strong> 的<strong>修改</strong>或<strong>访问</strong>请求</li>
+<li>根据<strong>MESI协议</strong>规则触发本地<strong>缓存行</strong>的状态流转</li>
+</ul>
+<h4 id="总线广播bus-broadcasting">总线广播（Bus Broadcasting）</h4>
+<p>当某个CPU核心需要修改共享数据时，通过总线向所有其他核心发送通知（如无效化请求），要求它们更新或丢弃旧副本。</p>
+<ul>
+<li>声明对数据的独占访问权（当前核心修改共享数据将缓存行状态从 S 共享 变更为 M 修改）</li>
+<li>强制其他核心放弃旧副本（<strong>缓存行</strong>状态变更为 I 失效），确保<strong>修改</strong>的<strong>原子性</strong></li>
+</ul>
+<h3 id="mesi协议是怎么解决缓存不一致问题的">MESI协议是怎么解决缓存不一致问题的？</h3>
+<p>文字形式有点不便于理解，后续会贴图</p>
+<p>这里为了便于理解，操作的高速缓存为L1</p>
+<h4 id="单核操作">单核操作</h4>
+<p>初始数据</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>主存</span></span>
+<span class="line"><span>	a = 1</span></span>
+<span class="line"><span>cpu1</span></span>
+<span class="line"><span>	L1</span></span>
+<span class="line"><span>		缓存行</span></span>
+<span class="line"><span>			a = 1</span></span></code></pre>
+<p><strong>cpu1 从主存中获取变量 a = 1 并写入到缓存行，这时cpu1 的缓存行与主存一致，所以缓存行状态为 E 独享</strong></p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>主存</span></span>
+<span class="line"><span>	a = 1</span></span>
+<span class="line"><span>cpu1</span></span>
+<span class="line"><span>	L1</span></span>
+<span class="line"><span>		缓存行（E）</span></span>
+<span class="line"><span>			a = 1</span></span></code></pre>
+<p><strong>cpu1 执行修改操作 a = 2，这时cpu1的缓存行变量 a = 2，与主存不一致，所以缓存行状态变更为 M 修改</strong></p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>主存</span></span>
+<span class="line"><span>	a = 1</span></span>
+<span class="line"><span>cpu1</span></span>
+<span class="line"><span>	L1</span></span>
+<span class="line"><span>		缓存行（M）</span></span>
+<span class="line"><span>			a = 2</span></span></code></pre>
+<p>注意：缓存的状态为 M 时，并不会<strong>主动</strong>的更新主存！</p>
+<ol>
+<li>当cpu 的高速缓存<strong>空间不足</strong>时会将状态为 M 修改的<strong>缓存行</strong>同步至<strong>主存</strong></li>
+<li>当其他 cpu 核心需要访问状态为 M 的<strong>缓存行</strong>中的变量时，会<strong>主动同步</strong>至<strong>主存</strong></li>
+</ol>
+<h4 id="多核操作">多核操作</h4>
+<p>初始数据</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>主存</span></span>
+<span class="line"><span>	a = 1</span></span></code></pre>
+<p><strong>cpu1 从主存中获取变量 a = 1，这时cpu1 缓存行数据与主存一致，所以缓存行状态为 E 独享</strong></p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>主存</span></span>
+<span class="line"><span>	a = 1</span></span>
+<span class="line"><span>cpu1</span></span>
+<span class="line"><span>	L1</span></span>
+<span class="line"><span>		缓存行（E）</span></span>
+<span class="line"><span>			a = 1</span></span></code></pre>
+<p><strong>cpu2获取变量 a，通过总线广播通知其他持有该变量的缓存行状态变更为 S</strong>（<em>如果获取的变量在其他核心有没同步主存的情况会通知对应核心立即同步主存</em>）</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>主存</span></span>
+<span class="line"><span>	a = 1</span></span>
+<span class="line"><span>cpu1</span></span>
+<span class="line"><span>	L1</span></span>
+<span class="line"><span>		缓存行（S）</span></span>
+<span class="line"><span>			a = 1</span></span>
+<span class="line"><span>cpu2</span></span>
+<span class="line"><span>	L1</span></span>
+<span class="line"><span>		缓存行（S）</span></span>
+<span class="line"><span>			a = 1</span></span></code></pre>
+<p><strong>cpu1 执行修改操作 a = 4，在修改前先通过总线广播通知其他核心将变量 a 所在的缓存行标记为失效 I，这时cpu1的缓存行数据 a = 4，这时与主存不一致，所以缓存行状态为 M</strong></p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>主存</span></span>
+<span class="line"><span>	a = 1</span></span>
+<span class="line"><span>cpu1</span></span>
+<span class="line"><span>	L1</span></span>
+<span class="line"><span>		缓存行（M）</span></span>
+<span class="line"><span>			a = 4</span></span>
+<span class="line"><span>cpu2</span></span>
+<span class="line"><span>	L1</span></span>
+<span class="line"><span>		缓存行（I）</span></span>
+<span class="line"><span>			a = 1</span></span></code></pre>
+<p><strong>cpu2 获取或操作变量 a 时</strong>（<em>如果获取的变量在其他核心有没同步主存的情况会通知对应核心立即同步主存</em>）<strong>，发现缓存行失效，等待其他核心同步主存后获取变量 a 并更新对应缓存行，这时 cpu1、cpu2 都与主存一致，所以缓存行状态为 S</strong></p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>主存</span></span>
+<span class="line"><span>	a = 4</span></span>
+<span class="line"><span>cpu1</span></span>
+<span class="line"><span>	L1</span></span>
+<span class="line"><span>		缓存行（S）</span></span>
+<span class="line"><span>			a = 4</span></span>
+<span class="line"><span>cpu2</span></span>
+<span class="line"><span>	L1</span></span>
+<span class="line"><span>		缓存行（S）</span></span>
+<span class="line"><span>			a = 4</span></span></code></pre>
+<h2 id="write-buffer-写缓冲区">Write Buffer 写缓冲区？</h2>
+<p>在上述内容中我们了解了<strong>写缓冲区</strong>是<strong>CPU厂商</strong>为了进一步<strong>提高写入效率</strong>在<strong>L1</strong>与<strong>CPU内核</strong>之间用于执行<strong>部分</strong>写入操作的空间</p>
+<h3 id="写缓冲区的工作模式">写缓冲区的工作模式</h3>
+<p>当<strong>CPU内核</strong>需要执行写操作时，部分<strong>写操作</strong>会交给<strong>写缓冲区</strong>执行，由<strong>写缓冲区</strong>后续执行写操作到<strong>缓存行</strong>。</p>
+<h3 id="写缓冲区的缓存不一致问题">写缓冲区的缓存不一致问题？</h3>
+<p>由于写操作直接交给<strong>写缓冲区</strong>没有操作<strong>缓存行</strong>，所以不会触发<strong>MESI协议</strong>将其他CPU内核的<strong>缓存行</strong>标记为 I 失效，这时其他<strong>CPU内核</strong>获取<strong>缓存行</strong>数据会再次出现<strong>缓存不一致问题！</strong></p>
+<h3 id="失效广播">失效广播</h3>
+<p>CPU内核将写操作交给写缓冲区时会发送<strong>失效广播</strong>通知其他CPU内核将对应操作变量的<strong>缓存行</strong>标记为 I 失效，以此来保证触发<strong>MESI协议</strong>解决<strong>缓存一致性问题</strong></p>
+</div></article><section class="comments" aria-labelledby="comments-title"><h2 id="comments-title">评论</h2><script src="https://giscus.app/client.js" data-repo="sander-i/sander-notes" data-repo-id="R_kgDOVy31SA" data-category="Announcements" data-category-id="DIC_kwDOVy31SM4DLeGj" data-mapping="title" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="light" data-lang="zh-CN" crossorigin="anonymous" async></script></section><script type="module">var e=()=>document.documentElement.dataset.theme===`dark`?`dark`:`light`,t=()=>{document.querySelector(`iframe.giscus-frame`)?.contentWindow?.postMessage({giscus:{setConfig:{theme:e()}}},`https://giscus.app`)},n=!1,r=()=>{let e=document.querySelector(`iframe.giscus-frame`);return e?(n||=(e.addEventListener(`load`,t),!0),t(),!0):!1};if(!r()){let e=new MutationObserver(()=>{r()&&e.disconnect()});e.observe(document.body,{childList:!0,subtree:!0})}window.addEventListener(`themechange`,t);</script></div><script type="module" src="/_astro/ArticleEntryScroll.astro_astro_type_script_index_0_lang.g-867ZcJ.js"></script><script type="module">var e=document.querySelector(`[data-goatcounter-views]`),t=e=>Number(String(e??``).replace(/[^\d]/g,``))||0;if(e){let{code:n,hosts:r,path:i}=e.dataset,a=(r??``).split(`,`).filter(Boolean).map(e=>`/${e}${i}`);n&&a.length>0&&Promise.all(a.map(e=>fetch(`https://${n}.goatcounter.com/counter/${e}.json`).then(e=>e.json()).then(e=>t(e.count)).catch(()=>0))).then(t=>{let n=t.reduce((e,t)=>e+t,0);e.textContent=n>0?`阅读 ${n.toLocaleString(`zh-CN`)} 次`:``})}</script></main><footer class="site-footer"><span>© 2026 Sander</span><span>执着于理想，纯粹于当下</span></footer></div><div class="pet" data-pet data-astro-cid-nc4tnjkm><div class="pet-figure" data-pet-figure data-astro-cid-nc4tnjkm><span class="pet-glow" aria-hidden="true" data-astro-cid-nc4tnjkm></span><div class="pet-stage" data-pet-stage data-astro-cid-nc4tnjkm><button class="pet-body" type="button" draggable="false" data-pet-toggle aria-expanded="false" aria-label="摸摸 Gemini 的头" title="摸摸头 · 拖动换位置 · 右键打开菜单" data-astro-cid-nc4tnjkm><img src="/gemini/idle.webp" alt="" class="is-on" draggable="false" width="220" height="254" data-pet-image="a" data-astro-cid-nc4tnjkm><img alt="" draggable="false" width="220" height="254" data-pet-image="b" data-astro-cid-nc4tnjkm></button><span class="pet-shadow" aria-hidden="true" data-astro-cid-nc4tnjkm></span></div><p class="pet-bubble" data-pet-bubble aria-live="polite" hidden data-astro-cid-nc4tnjkm></p></div><details class="pet-credit" data-astro-cid-nc4tnjkm><summary data-astro-cid-nc4tnjkm>形象 <a href="https://github.com/lokicorvus/crosspet" target="_blank" rel="noopener noreferrer" data-astro-cid-nc4tnjkm>CrossPet</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer" data-astro-cid-nc4tnjkm>CC BY-NC-SA 4.0</a></summary><p class="pet-credit-more" data-astro-cid-nc4tnjkm>行为代码 <a href="https://github.com/lokicorvus/crosspet" target="_blank" rel="noopener noreferrer" data-astro-cid-nc4tnjkm>CrossPet</a> © lokicorvus · <a href="https://github.com/lokicorvus/crosspet/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-astro-cid-nc4tnjkm>MIT</a></p></details><div class="pet-menu" data-pet-menu hidden data-astro-cid-nc4tnjkm><div class="pet-actions" data-astro-cid-nc4tnjkm><button type="button" data-pet-action="pat" data-astro-cid-nc4tnjkm>摸摸头</button><button type="button" data-pet-action="poke" data-astro-cid-nc4tnjkm>戳一下</button><button type="button" data-pet-action="corner" data-astro-cid-nc4tnjkm>回到角落</button><button type="button" data-pet-action="hide" data-astro-cid-nc4tnjkm>去休息</button></div><div class="pet-modes" role="group" aria-label="形象模式" data-astro-cid-nc4tnjkm><button type="button" class="pet-mode" data-pose-mode="resident" aria-pressed="false" data-astro-cid-nc4tnjkm>常驻形象</button><button type="button" class="pet-mode" data-pose-mode="random" aria-pressed="false" data-astro-cid-nc4tnjkm>随机形象</button></div><p class="pet-menu-title" data-astro-cid-nc4tnjkm>切换形象</p><ul class="pet-grid" data-astro-cid-nc4tnjkm><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="idle" title="待机" aria-label="待机" aria-pressed="true" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/idle.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>待机</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="float" title="漂浮" aria-label="漂浮" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/float.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>漂浮</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="thinking" title="思考" aria-label="思考" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/thinking.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>思考</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="asking" title="提问" aria-label="提问" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/asking.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>提问</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="listening" title="倾听" aria-label="倾听" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/listening.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>倾听</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="reading" title="阅读" aria-label="阅读" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/reading.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>阅读</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="writing" title="写作" aria-label="写作" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/writing.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>写作</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="running" title="奔跑" aria-label="奔跑" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/running.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>奔跑</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="searching" title="搜索" aria-label="搜索" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/searching.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>搜索</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="delegating" title="分身" aria-label="分身" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/delegating.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>分身</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="drawing" title="画画" aria-label="画画" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/drawing.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>画画</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="happy" title="开心" aria-label="开心" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/happy.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>开心</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="pat" title="被摸头" aria-label="被摸头" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/pat.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>被摸头</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="surprised" title="惊讶" aria-label="惊讶" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/surprised.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>惊讶</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="hum" title="哼歌" aria-label="哼歌" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/hum.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>哼歌</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="stretch" title="伸懒腰" aria-label="伸懒腰" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/stretch.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>伸懒腰</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="proud" title="得意" aria-label="得意" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/proud.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>得意</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="update" title="更新" aria-label="更新" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/update.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>更新</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="oops" title="出错" aria-label="出错" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/oops.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>出错</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="tired" title="疲惫" aria-label="疲惫" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/tired.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>疲惫</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="sleeping" title="睡觉" aria-label="睡觉" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/sleeping.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>睡觉</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="yawn" title="打哈欠" aria-label="打哈欠" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/yawn.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>打哈欠</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="compact" title="压缩" aria-label="压缩" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/compact.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>压缩</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="bye" title="告别" aria-label="告别" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/bye.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>告别</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="busy_left" title="忙碌 左" aria-label="忙碌 左" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/busy_left.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>忙碌 左</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="busy_right" title="忙碌 右" aria-label="忙碌 右" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/busy_right.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>忙碌 右</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="swamped_left" title="过载 左" aria-label="过载 左" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/swamped_left.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>过载 左</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="swamped_right" title="过载 右" aria-label="过载 右" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/swamped_right.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>过载 右</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="annoyed" title="不悦" aria-label="不悦" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/annoyed.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>不悦</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="puffed" title="气鼓鼓" aria-label="气鼓鼓" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/puffed.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>气鼓鼓</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="redhot" title="炸毛" aria-label="炸毛" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/redhot.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>炸毛</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="sulk" title="生闷气" aria-label="生闷气" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/sulk.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>生闷气</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="dizzy" title="眩晕" aria-label="眩晕" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/dizzy.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>眩晕</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="coaxed" title="被哄好" aria-label="被哄好" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/coaxed.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>被哄好</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="forgiven" title="原谅" aria-label="原谅" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/forgiven.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>原谅</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="greet_dawn" title="凌晨" aria-label="凌晨" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/greet_dawn.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>凌晨</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="greet_morning" title="早安" aria-label="早安" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/greet_morning.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>早安</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="greet_noon" title="午间" aria-label="午间" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/greet_noon.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>午间</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="greet_afternoon" title="下午" aria-label="下午" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/greet_afternoon.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>下午</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="greet_evening" title="晚上" aria-label="晚上" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/greet_evening.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>晚上</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="greet_night" title="深夜" aria-label="深夜" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/greet_night.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>深夜</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_spring" title="春节" aria-label="春节" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_spring.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>春节</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_lantern" title="元宵" aria-label="元宵" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_lantern.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>元宵</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_dragonboat" title="端午" aria-label="端午" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_dragonboat.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>端午</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_midautumn" title="中秋" aria-label="中秋" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_midautumn.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>中秋</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_national" title="国庆" aria-label="国庆" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_national.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>国庆</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_halloween" title="万圣节" aria-label="万圣节" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_halloween.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>万圣节</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_christmas" title="圣诞节" aria-label="圣诞节" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_christmas.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>圣诞节</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_newyear" title="新年" aria-label="新年" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_newyear.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>新年</span></button></li></ul></div></div><button class="pet-recall" type="button" data-pet-recall aria-label="叫回桌宠" title="叫回桌宠" hidden data-astro-cid-nc4tnjkm><svg viewBox="0 0 24 24" aria-hidden="true" data-astro-cid-nc4tnjkm><path d="M12 21c-2.2 0-4-1.5-4-3.4 0-1.3.8-2.4 2-2.9V9.6c0-1.1.9-2 2-2s2 .9 2 2v5.1c1.2.5 2 1.6 2 2.9C16 19.5 14.2 21 12 21Z" data-astro-cid-nc4tnjkm></path><circle cx="6.2" cy="9.4" r="1.7" data-astro-cid-nc4tnjkm></circle><circle cx="17.8" cy="9.4" r="1.7" data-astro-cid-nc4tnjkm></circle><circle cx="9.1" cy="5.4" r="1.7" data-astro-cid-nc4tnjkm></circle><circle cx="14.9" cy="5.4" r="1.7" data-astro-cid-nc4tnjkm></circle></svg></button><script type="module" src="/_astro/Mascot.astro_astro_type_script_index_0_lang.CkVdfX9f.js"></script><button class="back-to-top" type="button" data-back-to-top aria-label="回到顶部" title="回到顶部" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6"></path></svg></button><script type="module" src="/_astro/BackToTop.astro_astro_type_script_index_0_lang.B_ZyTkny.js"></script></body></html>

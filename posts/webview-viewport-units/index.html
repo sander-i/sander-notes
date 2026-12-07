@@ -1,0 +1,436 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light" data-base="/"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="description" content="同一个 100vh 在浏览器和 WebView 里可能量出三个不同的盒子。梳理 initial / layout / visual viewport 的区别、svh/lvh/dvh 四个变体的规范定义、Android 108 与 iOS 27.3 的关键分水岭、viewport meta 被 WebSettings 关掉的后果，以及键盘、安全区、字号三个坑。附一台 WebView 103 + Chrome 157 真机的逐项实测数据。"><meta name="generator" content="Astro"><title>WebView 里视口单位到底量的是什么 | Sander 的博客</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="canonical" href="https://sander-notes.sander-o.workers.dev/posts/webview-viewport-units/"><meta property="og:type" content="article"><meta property="og:site_name" content="Sander 的博客"><meta property="og:title" content="WebView 里视口单位到底量的是什么 | Sander 的博客"><meta property="og:description" content="同一个 100vh 在浏览器和 WebView 里可能量出三个不同的盒子。梳理 initial / layout / visual viewport 的区别、svh/lvh/dvh 四个变体的规范定义、Android 108 与 iOS 27.3 的关键分水岭、viewport meta 被 WebSettings 关掉的后果，以及键盘、安全区、字号三个坑。附一台 WebView 103 + Chrome 157 真机的逐项实测数据。"><meta property="og:url" content="https://sander-notes.sander-o.workers.dev/posts/webview-viewport-units/"><meta name="twitter:card" content="summary"><link rel="alternate" type="application/rss+xml" title="Sander 的博客" href="/rss.xml"><link rel="sitemap" href="/sitemap-index.xml"><script>
+      (() => {
+        const stored = localStorage.getItem('theme');
+        const preference = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = stored || preference;
+      })();
+    </script><script>(function(){const basePath = "";
+
+          window.goatcounter = {
+            path: function (p) {
+              var path = p || '/';
+              if (basePath && (path === basePath || path.indexOf(basePath + '/') === 0)) {
+                path = path.slice(basePath.length) || '/';
+              }
+              return '/' + location.hostname + path;
+            },
+          };
+        })();</script><script async src="//gc.zgo.at/count.js" data-goatcounter="https://sander.goatcounter.com/count"></script><link rel="stylesheet" href="/_astro/BaseLayout.BA0Rio0G.css"></head><body><a class="skip-link" href="#main">跳到正文</a><div class="site-shell"><header class="site-header"><a class="wordmark" href="/" aria-label="Sander 首页" data-wordmark><span class="wordmark-letter" aria-hidden="true" data-letter="S" style="--i:0">S</span><span class="wordmark-letter" aria-hidden="true" data-letter="a" style="--i:1">a</span><span class="wordmark-letter" aria-hidden="true" data-letter="n" style="--i:2">n</span><span class="wordmark-letter" aria-hidden="true" data-letter="d" style="--i:3">d</span><span class="wordmark-letter" aria-hidden="true" data-letter="e" style="--i:4">e</span><span class="wordmark-letter" aria-hidden="true" data-letter="r" style="--i:5">r</span></a><div class="header-search" data-header-search><form class="header-search__form" role="search" action="/search/" method="get"><input class="header-search__input" type="search" name="q" placeholder="搜索文章" aria-label="搜索文章" autocomplete="off" spellcheck="false"><button class="header-search__clear" type="button" aria-label="清除搜索内容" data-header-search-clear hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></form><div class="header-search__panel" data-header-search-panel hidden></div></div><nav aria-label="主导航"><a href="/posts/">文章</a><a href="/rss/">RSS</a><button class="theme-toggle" type="button" aria-label="切换深色模式" aria-pressed="false" title="切换深色模式"><svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg><svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 15.3A8.6 8.6 0 0 1 8.7 3.6 8.7 8.7 0 1 0 20.4 15.3Z"></path></svg></button></nav></header><script type="module">var e=document.querySelector(`[data-wordmark]`);if(e){let t=e.querySelectorAll(`.wordmark-letter`),n=420+Math.max(0,t.length-1)*85,r=0,i=()=>{matchMedia(`(prefers-reduced-motion: reduce)`).matches||(window.clearTimeout(r),e.classList.remove(`is-glowing`),e.offsetWidth,e.classList.add(`is-glowing`),r=window.setTimeout(()=>e.classList.remove(`is-glowing`),n+40))};e.addEventListener(`pointerenter`,i),e.addEventListener(`focus`,i)}</script><script type="module">var e=(function(){let e=typeof document<`u`&&document.createElement(`link`).relList;return e&&e.supports&&e.supports(`modulepreload`)?`modulepreload`:`preload`})(),t=function(e){return`/`+e},n={},r=function(e){return e.pathname.endsWith(`.css`)},i=function(e,t,n){if(t in e)return e[t];let r=n();if(!r){e[t]=void 0;return}let i=r.then(()=>{e[t]=void 0},n=>{throw e[t]=void 0,n});return e[t]=i,i},a=function(a,o,s){let c=Promise.resolve();if(o&&o.length>0){let a,l=document.querySelector(`meta[property=csp-nonce]`),u=l?.nonce||l?.getAttribute(`nonce`);function d(e){return Promise.all(e.map(e=>Promise.resolve(e).then(e=>({status:`fulfilled`,value:e}),e=>({status:`rejected`,reason:e}))))}function f(e){return import.meta.resolve?new URL(import.meta.resolve(e)):new URL(e,import.meta.url)}c=d(o.map(o=>{o=t(o,s);let c=f(o),l=r(c);return i(n,c.href,()=>{if(a===void 0){a={all:new Set,styles:new Set};let e=document.getElementsByTagName(`link`);for(let t=e.length-1;t>=0;t--){let n=e[t];a.all.add(n.href),n.rel===`stylesheet`&&a.styles.add(n.href)}}if((l?a.styles:a.all).has(c.href))return;let t=document.createElement(`link`);if(t.rel=l?`stylesheet`:e,l||(t.as=`script`),t.crossOrigin=``,t.href=c.href,u&&t.setAttribute(`nonce`,u),document.head.appendChild(t),l)return new Promise((e,n)=>{let r=i=>{t.removeEventListener(`load`,r),t.removeEventListener(`error`,r),i.type===`error`?n(Error(`Unable to preload CSS for ${c}`)):e(i)};t.addEventListener(`load`,r),t.addEventListener(`error`,r)})})}).filter(e=>e!==void 0))}function l(e){let t=new Event(`vite:preloadError`,{cancelable:!0});if(t.payload=e,window.dispatchEvent(t),!t.defaultPrevented)throw e}return c.then(e=>{for(let t of e||[])t.status===`rejected`&&l(t.reason);return a().catch(l)})},o=document.querySelector(`[data-header-search]`),s=o?.querySelector(`.header-search__input`),c=o?.querySelector(`[data-header-search-panel]`),l=o?.querySelector(`[data-header-search-clear]`);if(o&&s&&c){let e=document.documentElement.dataset.base||`/`,t=null,n=``,r=``,i=0,u=0,d=e=>e.replace(/&/g,`&amp;`).replace(/</g,`&lt;`).replace(/>/g,`&gt;`).replace(/"/g,`&quot;`),f=()=>(t||=a(()=>import(`${e}pagefind/pagefind.js`).then(e=>e),[]).catch(()=>null),t),p=()=>o.classList.contains(`is-active`),m=e=>{r=e,p()&&(c.innerHTML=e,c.hidden=!1)},h=async e=>{let t=++u,r=await f();if(!r){m(`<p class="header-search__status">搜索索引暂不可用。</p>`);return}let a=await r.debouncedSearch(e,{},180);if(!a||t!==u)return;let o=a.results.slice(0,8),s=await Promise.all(o.map(e=>e.data()));if(t!==u)return;if(n=e,i=a.results.length,!s.length){m(`<p class="header-search__status">没有找到“${d(e)}”相关内容</p>`);return}let c=s.map(e=>`<li class="header-search__result"><a href="${d(e.url)}">
+            <span class="header-search__result-title">${d(e.meta?.title??e.url)}</span>
+            ${e.excerpt?`<span class="header-search__result-excerpt">${e.excerpt}</span>`:``}
+          </a></li>`).join(``);m(`<ul class="header-search__results">${c}</ul>`+(i>8?`<p class="header-search__status">共 ${i} 篇，仅显示前 8 篇</p>`:``))},g=()=>{o.classList.remove(`is-active`),c.hidden=!0},_=()=>{u+=1,n=``,r=``,i=0,c.innerHTML=``,c.hidden=!0},v=()=>{l&&(l.hidden=s.value.length===0)},y=()=>{o.classList.add(`is-active`),!r||c.innerHTML===r?r&&(c.hidden=!1):(c.innerHTML=r,c.hidden=!1)};s.addEventListener(`focus`,y),o.addEventListener(`pointerdown`,y),s.addEventListener(`input`,()=>{v();let e=s.value.trim();e?(o.classList.add(`is-active`),e===n&&r?(c.innerHTML=r,c.hidden=!1):(c.hidden=!1,c.innerHTML=`<p class="header-search__status">搜索中…</p>`,h(e))):_()}),s.addEventListener(`keydown`,e=>{e.key===`Escape`&&(e.preventDefault(),g(),s.blur())}),s.form?.addEventListener(`submit`,e=>e.preventDefault()),l?.addEventListener(`click`,()=>{s.value=``,v(),_(),s.focus()}),document.addEventListener(`pointerdown`,e=>{let t=e.target;t&&!o.contains(t)&&g()}),v()}</script><script type="module">var e=document.querySelector(`.theme-toggle`),t=()=>{if(!e)return;let t=document.documentElement.dataset.theme===`dark`,n=t?`切换浅色模式`:`切换深色模式`;e.setAttribute(`aria-pressed`,String(t)),e.setAttribute(`aria-label`,n),e.title=n};t();var n=e=>{document.documentElement.dataset.theme=e,localStorage.setItem(`theme`,e),t(),window.dispatchEvent(new CustomEvent(`themechange`,{detail:{theme:e}}))};e?.addEventListener(`click`,()=>{let t=document.documentElement.dataset.theme===`dark`?`light`:`dark`,r=document,i=matchMedia(`(prefers-reduced-motion: reduce)`).matches;if(!r.startViewTransition||i){n(t);return}let a=e.getBoundingClientRect(),o=a.left+a.width/2,s=a.top+a.height/2,c=Math.hypot(Math.max(o,innerWidth-o),Math.max(s,innerHeight-s)),l=document.documentElement;l.style.setProperty(`--theme-x`,`${o}px`),l.style.setProperty(`--theme-y`,`${s}px`),l.style.setProperty(`--theme-r`,`${c}px`);let u=t===`light`?`in`:`out`;l.dataset.themeDir=u,r.startViewTransition(()=>n(t)).finished.finally(()=>{l.dataset.themeDir===u&&delete l.dataset.themeDir})});</script><main id="main"><div class="article-layout article-layout--with-toc"><aside class="toc" data-toc><button class="toc-reveal" type="button" data-toc-reveal aria-label="展开目录" title="展开目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"></path></svg></button><div class="toc-head"><p class="toc-title">目录</p><div class="toc-actions"><button class="toc-toggle" type="button" data-toc-collapse-all aria-label="折叠全部子目录" title="折叠全部子目录" aria-pressed="false"><svg class="toc-icon-fold" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 11 5-5 5 5"></path><path d="m7 18 5-5 5 5"></path></svg><svg class="toc-icon-unfold" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6 5 5 5-5"></path><path d="m7 13 5 5 5-5"></path></svg></button><button class="toc-toggle" type="button" data-toc-collapse aria-label="隐藏目录" title="隐藏目录" aria-pressed="false"><svg class="toc-icon-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-5.6 9.5-5.6S21.5 12 21.5 12s-3.6 5.6-9.5 5.6S2.5 12 2.5 12Z"></path><circle cx="12" cy="12" r="2.6"></circle></svg><svg class="toc-icon-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-5.6 9.5-5.6S21.5 12 21.5 12s-3.6 5.6-9.5 5.6S2.5 12 2.5 12Z"></path><circle cx="12" cy="12" r="2.6"></circle><path d="M4 4l16 16"></path></svg></button></div></div><nav class="toc-nav" aria-label="文章目录"><ol><li class="toc-group" data-toc-group><div class="toc-row"><a href="#一先分清三个盒子">一、先分清三个盒子</a></div></li><li class="toc-group" data-toc-group><div class="toc-row"><a href="#二vh-有四个变体不是一个">二、vh 有四个变体，不是一个</a></div></li><li class="toc-group" data-toc-group><div class="toc-row"><a href="#三webview-与浏览器最大的差别meta-可能不生效">三、WebView 与浏览器最大的差别：meta 可能不生效</a></div></li><li class="toc-group" data-toc-group><div class="toc-row"><a href="#四键盘android-108-是分水岭">四、键盘：Android 108 是分水岭</a></div></li><li class="toc-group" data-toc-group><div class="toc-row"><a href="#五原生层还会再插一手">五、原生层还会再插一手</a></div></li><li class="toc-group" data-toc-group><div class="toc-row"><a href="#六刘海与安全区">六、刘海与安全区</a></div></li><li class="toc-group" data-toc-group><div class="toc-row"><a href="#七字号文字会自己变大">七、字号：文字会自己变大</a></div></li><li class="toc-group" data-toc-group><div class="toc-row"><a href="#八实用配方">八、实用配方</a></div></li><li class="toc-group" data-toc-group><div class="toc-row"><a href="#九怎么在-webview-里实测">九、怎么在 WebView 里实测</a></div></li><li class="toc-group" data-toc-group><div class="toc-row"><a href="#十真机实测记录">十、真机实测记录</a></div></li><li class="toc-group" data-toc-group><div class="toc-row"><a href="#十一速查">十一、速查</a></div></li></ol></nav></aside><script type="module">var e=Array.from(document.querySelectorAll(`.toc a`)),t=Array.from(document.querySelectorAll(`.prose h2[id], .prose h3[id]`)),n=document.querySelector(`[data-toc]`),r=document.querySelector(`[data-toc-collapse]`),i=document.querySelector(`[data-toc-reveal]`),a=Array.from(document.querySelectorAll(`[data-toc-caret]`)),o=document.querySelector(`[data-toc-collapse-all]`),s=Array.from(document.querySelectorAll(`[data-toc-group]`)),c=e=>e.querySelector(`[data-toc-caret]`),l=(e,t)=>{let n=c(e);n&&(n.setAttribute(`aria-expanded`,String(t)),e.classList.toggle(`is-collapsed`,!t))},u=()=>{if(!o)return;let e=s.filter(e=>c(e)),t=e.length>0&&e.every(e=>e.classList.contains(`is-collapsed`)),n=t?`展开全部子目录`:`折叠全部子目录`;o.setAttribute(`aria-pressed`,String(t)),o.setAttribute(`aria-label`,n),o.title=n};if(e.length>0&&t.length>0){let n=!1,r=0,i=``,a=t=>{for(let n of e)n.getAttribute(`href`)===`#`+t?n.setAttribute(`aria-current`,`location`):n.removeAttribute(`aria-current`)},o=()=>{if(n=!1,performance.now()<r)return;if(i){a(i);return}let e=Math.max(120,window.innerHeight*.35),o=``;for(let n of t)if(n.getBoundingClientRect().top<=e)o=n.id;else break;a(o)},s=()=>{n||(n=!0,window.requestAnimationFrame(o))};for(let t of e)t.addEventListener(`click`,()=>{let e=(t.getAttribute(`href`)??``).replace(/^#/,``);i=e,a(e),r=performance.now()+1500,window.setTimeout(()=>{r=0,o()},1500)});window.addEventListener(`scroll`,()=>{i&&performance.now()>=r&&(i=``),s()},{passive:!0});for(let e of[`wheel`,`touchstart`])window.addEventListener(e,()=>i=``,{passive:!0});o()}for(let e of a)e.addEventListener(`click`,()=>{let t=e.closest(`[data-toc-group]`),n=e.getAttribute(`aria-expanded`)!==`false`;t instanceof HTMLElement&&l(t,!n),u()});if(o?.addEventListener(`click`,()=>{let e=o.getAttribute(`aria-pressed`)!==`true`;for(let t of s)l(t,!e);u()}),u(),n&&r&&i){let e=e=>{n.classList.toggle(`is-hidden`,e),r.setAttribute(`aria-pressed`,String(e)),r.setAttribute(`aria-label`,e?`显示目录`:`隐藏目录`),r.title=e?`显示目录`:`隐藏目录`};e(!1),r.addEventListener(`click`,()=>{let t=!n.classList.contains(`is-hidden`);e(t),t?(r.blur(),n.matches(`:hover`)&&n.classList.add(`is-hover-locked`)):(i.blur(),n.classList.remove(`is-hover-locked`))}),n.addEventListener(`pointerleave`,()=>n.classList.remove(`is-hover-locked`)),i.addEventListener(`click`,()=>{e(!1),r.focus()})}</script><article class="article" data-pagefind-body><a class="article-back" href="/" aria-label="返回首页" title="返回首页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 6-6m-6 6 6 6"></path></svg><span>返回</span></a><header class="article-header"><h1>WebView 里视口单位到底量的是什么</h1><div class="article-meta"><time datetime="2026-12-06T15:40:00.000Z">2026年12月6日</time><ul class="tag-list" aria-label="文章标签"><li>WebView</li><li>CSS</li><li>移动端</li></ul></div><p class="article-description">同一个 100vh 在浏览器和 WebView 里可能量出三个不同的盒子。梳理 initial / layout / visual viewport 的区别、svh/lvh/dvh 四个变体的规范定义、Android 108 与 iOS 27.3 的关键分水岭、viewport meta 被 WebSettings 关掉的后果，以及键盘、安全区、字号三个坑。附一台 WebView 103 + Chrome 157 真机的逐项实测数据。</p><p class="article-views"><span data-goatcounter-views data-code="sander" data-hosts="sander.hostless.site,sander-notes.sander-o.workers.dev,sander.cloudzyro.app,sander-i.github.io" data-path="/posts/webview-viewport-units/"></span></p></header><div class="prose"><p><code>height: 100vh</code> 写在浏览器里是一行代码，写在 WebView 里是一场取证。</p>
+<p>同一个页面，同一台手机，同一个 <code>100vh</code>，在系统浏览器、Android WebView、iOS WKWebView 里量出来的高度可以差出键盘那么高。原因不在 CSS 写错了，而在「视口」这个词本身有好几个含义，而 WebView 比浏览器多了一层宿主控制。</p>
+<h2 id="一先分清三个盒子">一、先分清三个盒子</h2>
+<p>CSS 规范把视口拆成三个概念，<code>vh</code> 量的是其中第一个：</p>
+<ul>
+<li><strong>initial viewport</strong>：UA 处理任何覆盖之前，窗口或显示区给出的视口。</li>
+<li><strong>layout viewport</strong>：处理完 <code>&lt;meta name="viewport"&gt;</code> 之后的视口，它决定 initial containing block。</li>
+<li><strong>visual viewport</strong>：layout viewport 中当前真正可见的那部分，由缩放和平移决定。</li>
+</ul>
+<p>CSS Values 4 的原文说得很直白：视口百分比长度相对于 initial containing block 的尺寸，而 initial containing block 又基于视口尺寸。换句话说，<code>1vh</code> 是「布局视口高度的 1%」，不是「屏幕高度的 1%」，也不是「当前可见高度的 1%」。</p>
+<p>这三者在桌面浏览器里几乎重合，所以平时感觉不到。手机上用户一滚动、地址栏一收、键盘一弹，它们就分家了。WebView 把分家的程度放大：宿主 App 还能直接改 layout viewport 的宽度。</p>
+<h2 id="二vh-有四个变体不是一个">二、vh 有四个变体，不是一个</h2>
+<p>规范定义了四种视口尺寸，对应四套单位：</p>
+<table>
+<thead>
+<tr>
+<th>变体</th>
+<th>前缀</th>
+<th>量的盒子</th>
+<th>稳定性</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>large</td>
+<td><code>lv*</code>，<code>v*</code> 等同于它</td>
+<td>UA 界面全部收起时的视口</td>
+<td>只随视口本身变化</td>
+</tr>
+<tr>
+<td>small</td>
+<td><code>sv*</code></td>
+<td>UA 界面全部展开时的视口</td>
+<td>只随视口本身变化</td>
+</tr>
+<tr>
+<td>dynamic</td>
+<td><code>dv*</code></td>
+<td>动态跟踪 UA 界面收放的视口</td>
+<td>视口不变时也会变</td>
+</tr>
+<tr>
+<td>default</td>
+<td><code>v*</code></td>
+<td>等同于 large</td>
+<td>同 large</td>
+</tr>
+</tbody>
+</table>
+<p>关键点是 <code>vh</code> 属于 <strong>large</strong>。规范原文：large viewport 是「假定所有动态展开/收起的 UA 界面都处于收起状态」的视口，这样内容保证能填满视口，代价是界面展开时内容可能被遮住。</p>
+<p><code>svh</code> 相反，按「界面全部展开」计算，内容保证不被遮挡，代价是界面收起后底部留空。</p>
+<p><code>dvh</code> 两者兼顾，但规范明确警告：dynamic 单位的尺寸在视口本身不变时也会变化，可能造成用户在滚动时内容持续重排，既干扰用户也消耗性能。规范还允许 UA 在动画期间按「完全收起」的尺寸计算，也就是说 <code>dvh</code> 的变化不保证平滑。</p>
+<p>浏览器支持（MDN BCD）：</p>
+<table>
+<thead>
+<tr>
+<th>特性</th>
+<th>Chrome / Android WebView</th>
+<th>Firefox</th>
+<th>Safari / iOS WebView</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>svh</code> <code>lvh</code> <code>dvh</code> <code>svi</code> <code>dvi</code> <code>vi</code> <code>vb</code></td>
+<td>108</td>
+<td>101</td>
+<td>15.4</td>
+</tr>
+<tr>
+<td><code>vh</code> <code>vw</code></td>
+<td>20 / 4.4</td>
+<td>19</td>
+<td>6</td>
+</tr>
+</tbody>
+</table>
+<p>caniuse 统计的全球覆盖率约 95.9%。2022 年底之后的 Android WebView 和 2022 年 3 月之后的 iOS WebView 都齐了，剩下的缺口主要是老旧设备和厂商定制内核。</p>
+<h2 id="三webview-与浏览器最大的差别meta-可能不生效">三、WebView 与浏览器最大的差别：meta 可能不生效</h2>
+<p>Android WebView 有两个设置直接改写视口：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="java"><code><span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D">// 是否识别 &lt;meta name="viewport"&gt;。false 时布局宽度强制等于 WebView 控件宽度（CSS 像素）</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">webView.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">getSettings</span><span style="color:#24292E;--shiki-dark:#E1E4E8">().</span><span style="color:#6F42C1;--shiki-dark:#B392F0">setUseWideViewPort</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#005CC5;--shiki-dark:#79B8FF">true</span><span style="color:#24292E;--shiki-dark:#E1E4E8">);</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D;--shiki-dark:#6A737D">// 是否在内容宽度大于控件宽度时缩小以适配宽度。默认 false</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">webView.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">getSettings</span><span style="color:#24292E;--shiki-dark:#E1E4E8">().</span><span style="color:#6F42C1;--shiki-dark:#B392F0">setLoadWithOverviewMode</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#005CC5;--shiki-dark:#79B8FF">true</span><span style="color:#24292E;--shiki-dark:#E1E4E8">);</span></span></code></pre>
+<p><code>setUseWideViewPort(false)</code> 的语义是：忽略 meta，布局宽度恒等于控件宽度。反过来，<code>true</code> 且页面没有 meta 或 meta 没给 <code>width</code> 时，会退回一个「宽视口」，通常是 980px 量级。</p>
+<p>这一点最实际的后果是：<strong>你在 Chrome 里调好的媒体查询和 <code>vw</code>，在关掉 wide viewport 的 WebView 里可能整段不命中</strong>。因为布局视口宽度被宿主定死了，不再跟设备宽度走。</p>
+<p><code>setUseWideViewPort</code> 的官方文档没有写明默认值，<code>setLoadWithOverviewMode</code> 明确写了默认 <code>false</code>。不要靠记忆猜，运行时读回来：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="java"><code><span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">boolean</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> wide </span><span style="color:#D73A49;--shiki-dark:#F97583">=</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> webView.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">getSettings</span><span style="color:#24292E;--shiki-dark:#E1E4E8">().</span><span style="color:#6F42C1;--shiki-dark:#B392F0">getUseWideViewPort</span><span style="color:#24292E;--shiki-dark:#E1E4E8">();</span></span></code></pre>
+<p>iOS 侧 WKWebView 没有等价的开关，<code>&lt;meta name="viewport"&gt;</code> 正常生效。但要注意 MDN 的说明：<code>minimum-scale</code>、<code>maximum-scale</code>、<code>user-scalable</code> 三个值浏览器设置可以忽略，iOS 10+ 默认就忽略。这不是本文重点，知道「两个平台的视口初始化逻辑不一样」即可。</p>
+<h2 id="四键盘android-108-是分水岭">四、键盘：Android 108 是分水岭</h2>
+<p>软键盘是最常让 <code>vh</code> 失真的东西。它算不算「会展开收起的 UA 界面」，由 <code>&lt;meta name="viewport"&gt;</code> 的 <code>interactive-widget</code> 决定：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="html"><code><span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">&lt;</span><span style="color:#22863A;--shiki-dark:#85E89D">meta</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> name</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"viewport"</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> content</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"width=device-width, initial-scale=1, interactive-widget=resizes-content"</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> /&gt;</span></span></code></pre>
+<p>三个取值的规范定义：</p>
+<ul>
+<li><code>resizes-visual</code>（默认）：键盘只缩小 visual viewport，不改 initial viewport。<code>vh</code> 不变，键盘盖在内容上。</li>
+<li><code>resizes-content</code>：键盘缩小 initial viewport，visual viewport 随之缩小。<code>vh</code> 变小，页面重新布局。</li>
+<li><code>overlays-content</code>：两者都不缩，等同把 <code>VirtualKeyboard.overlaysContent</code> 设为 <code>true</code>。</li>
+</ul>
+<p>规范还规定 <code>VirtualKeyboard.overlaysContent</code> 优先级更高：一旦 JS 把它设为 <code>true</code>，<code>interactive-widget</code> 的取值被忽略；设回 <code>false</code> 后 meta 的取值重新生效。</p>
+<p>Chrome 平台状态页对 Android 108 的说明是：Android 软键盘<strong>默认改为缩小 visual viewport 而不是 initial containing block</strong>，并新增 <code>interactive-widget</code> 让作者退回旧行为。要分清这话在浏览器和 WebView 里各指什么：</p>
+<ul>
+<li><strong>Chrome 浏览器（Android 108 之前）</strong>：键盘弹出 → 布局视口变小 → <code>100vh</code> 跟着变矮。</li>
+<li><strong>Chrome 浏览器（Android 108 及之后）</strong>：键盘弹出 → 布局视口不变 → <code>100vh</code> 不动，键盘遮挡下方内容。</li>
+<li><strong>WebView</strong>：键盘会不会改布局视口，首先取决于宿主 <code>windowSoftInputMode</code>（见下一节）；实测 WebView 103 在 <code>adjustPan</code>/<code>adjustNothing</code> 下 <code>vh</code> 完全不变。<code>interactive-widget</code> 在 WebView 108 起才生效（见第十节实测）。</li>
+</ul>
+<p>如果页面依赖「键盘弹出时底部按钮被推上去」，这个变化会直接让功能坏掉，必须显式写 <code>interactive-widget=resizes-content</code>。</p>
+<p><code>interactive-widget</code> 支持情况：</p>
+<table>
+<thead>
+<tr>
+<th>平台</th>
+<th>起始版本</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Android WebView / Chrome Android</td>
+<td>108（2022-11-29）</td>
+</tr>
+<tr>
+<td>Firefox Android</td>
+<td>133（2024-11-26）</td>
+</tr>
+<tr>
+<td>iOS WebView / Safari</td>
+<td>27.3</td>
+</tr>
+</tbody>
+</table>
+<p>iOS 27.3 之前的 WebView <strong>没有任何办法</strong>通过 meta 让键盘压缩布局视口。规范默认值 <code>resizes-visual</code> 意味着 <code>vh</code> 不动、键盘浮在内容上。要处理只能上 JS：监听 <code>visualViewport</code> 的 <code>resize</code>，用 <code>visualViewport.height</code> 和 <code>offsetTop</code> 自己算可用高度。Visual Viewport API 的支持是 Chrome 61、Safari / iOS 13、Firefox 91，比 <code>dvh</code> 还早。</p>
+<h2 id="五原生层还会再插一手">五、原生层还会再插一手</h2>
+<p>Android 上，键盘对 WebView 控件本身的影响由 Activity 的 <code>windowSoftInputMode</code> 决定：</p>
+<table>
+<thead>
+<tr>
+<th>取值</th>
+<th>行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>adjustResize</code></td>
+<td>缩小窗口内容区，给软键盘让位</td>
+</tr>
+<tr>
+<td><code>adjustPan</code></td>
+<td>不缩窗口，整体平移内容</td>
+</tr>
+<tr>
+<td><code>adjustNothing</code></td>
+<td>既不缩也不平移</td>
+</tr>
+<tr>
+<td><code>adjustUnspecified</code></td>
+<td>系统在 resize 与 pan 之间自动选</td>
+</tr>
+</tbody>
+</table>
+<p>这一点和 <code>interactive-widget</code> 是两个层级：<code>adjustResize</code> 缩小的是 WebView <strong>控件</strong>，控件一变，WebView 内部的 initial viewport 自然跟着变，<code>vh</code> 也就变。所以会出现「meta 写了 <code>resizes-visual</code>，但 <code>vh</code> 还是变了」的组合——因为宿主在更外层就动手了。</p>
+<p>排查顺序应该是：先看原生 <code>windowSoftInputMode</code>，再看 <code>interactive-widget</code>，最后才怀疑 CSS。只看 CSS 永远查不出来。</p>
+<h2 id="六刘海与安全区">六、刘海与安全区</h2>
+<p><code>viewport-fit=cover</code> 让视口铺满整块屏幕（包括刘海和圆角区域），配合 <code>env(safe-area-inset-*)</code> 把内容挪回安全区：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="html"><code><span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">&lt;</span><span style="color:#22863A;--shiki-dark:#85E89D">meta</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> name</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"viewport"</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> content</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"width=device-width, initial-scale=1, viewport-fit=cover"</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> /&gt;</span></span></code></pre>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="css"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">.bottom-bar</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">  position</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">fixed</span><span style="color:#24292E;--shiki-dark:#E1E4E8">;</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">  inset-inline</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">0</span><span style="color:#24292E;--shiki-dark:#E1E4E8">;</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">  bottom</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">0</span><span style="color:#24292E;--shiki-dark:#E1E4E8">;</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">  padding-bottom</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">max</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#005CC5;--shiki-dark:#79B8FF">12</span><span style="color:#D73A49;--shiki-dark:#F97583">px</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#E36209;--shiki-dark:#FFAB70">env(safe-area-inset-bottom</span><span style="color:#24292E;--shiki-dark:#E1E4E8">));</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">}</span></span></code></pre>
+<p>支持情况：</p>
+<table>
+<thead>
+<tr>
+<th>特性</th>
+<th>Android WebView</th>
+<th>iOS WebView</th>
+<th>Firefox Android</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>viewport-fit</code></td>
+<td>135（2025-04-01）</td>
+<td>11</td>
+<td>79</td>
+</tr>
+<tr>
+<td><code>env(safe-area-inset-*)</code></td>
+<td>69</td>
+<td>11.3</td>
+<td>65</td>
+</tr>
+</tbody>
+</table>
+<p>注意 Android WebView 的 <code>viewport-fit</code> 来得非常晚，2025 年 4 月才支持。在此之前 Android 上 <code>viewport-fit=cover</code> 是空操作，<code>env(safe-area-inset-bottom)</code> 恒为 0（但 <code>env()</code> 本身从 69 就支持，所以不会解析失败，只是没有值）。</p>
+<p>这意味着同一份 CSS 在两端的行为不对称：iOS 上安全区有效，老 Android WebView 上等于没写。<code>max(12px, env(...))</code> 这种写法正好兼容——没有安全区时退回固定值。</p>
+<h2 id="七字号文字会自己变大">七、字号：文字会自己变大</h2>
+<p>移动端浏览器对「没有为小屏优化」的页面有一套文字放大算法。<code>text-size-adjust</code> 控制它：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="css"><code><span class="line"><span style="color:#22863A;--shiki-dark:#85E89D">html</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> { </span><span style="color:#005CC5;--shiki-dark:#79B8FF">-webkit-text-size-adjust</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">100</span><span style="color:#D73A49;--shiki-dark:#F97583">%</span><span style="color:#24292E;--shiki-dark:#E1E4E8">; </span><span style="color:#005CC5;--shiki-dark:#79B8FF">text-size-adjust</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">100</span><span style="color:#D73A49;--shiki-dark:#F97583">%</span><span style="color:#24292E;--shiki-dark:#E1E4E8">; }</span></span></code></pre>
+<p>MDN 的描述是：当元素宽度占满屏幕时，算法会放大文字但<strong>不修改布局</strong>。不修改布局，意味着文字撑出容器是可能发生的，而 <code>vh</code> 算出来的盒子高度不会因此变大。</p>
+<p>Android WebView 另有 <code>setTextZoom(int)</code>，以百分比缩放文字，默认 100；<code>setDefaultFontSize</code> 默认 16，<code>setMinimumFontSize</code> 默认 8。这些只作用于文字，不影响视口单位——所以「文字放大后溢出」和「<code>vh</code> 盒子不变」这两件事会同时出现。</p>
+<p><code>text-size-adjust</code> 支持：Android WebView 54、iOS 1。</p>
+<p>如果页面已经是响应式布局，直接写 <code>text-size-adjust: 100%</code> 关掉放大，比事后调字号省事。</p>
+<h2 id="八实用配方">八、实用配方</h2>
+<p><strong>1. 安全满屏（默认选择）</strong></p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="css"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">.page</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> { </span><span style="color:#005CC5;--shiki-dark:#79B8FF">min-height</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">100</span><span style="color:#D73A49;--shiki-dark:#F97583">svh</span><span style="color:#24292E;--shiki-dark:#E1E4E8">; }</span></span></code></pre>
+<p>用 <code>svh</code> 而不是 <code>vh</code>：键盘或地址栏出现时内容不会被遮住，代价是界面收起后底部可能留空。对正文类页面，留空比遮挡好。</p>
+<p><strong>2. 严格填满可视区</strong></p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="css"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">.hero</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> { </span><span style="color:#005CC5;--shiki-dark:#79B8FF">height</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">100</span><span style="color:#D73A49;--shiki-dark:#F97583">dvh</span><span style="color:#24292E;--shiki-dark:#E1E4E8">; }</span></span></code></pre>
+<p>只在「必须严丝合缝」的元素上用，且该元素内部不能有大面积重排。规范已经警告过 <code>dvh</code> 会在滚动中变化，全页面用它等于让整个文档跟着重排。</p>
+<p><strong>3. 老内核回退</strong></p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="css"><code><span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">@supports</span><span style="color:#D73A49;--shiki-dark:#F97583"> not</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> (</span><span style="color:#005CC5;--shiki-dark:#79B8FF">height</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">100</span><span style="color:#D73A49;--shiki-dark:#F97583">svh</span><span style="color:#24292E;--shiki-dark:#E1E4E8">) {</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">  .page</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> { </span><span style="color:#005CC5;--shiki-dark:#79B8FF">min-height</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">100</span><span style="color:#D73A49;--shiki-dark:#F97583">vh</span><span style="color:#24292E;--shiki-dark:#E1E4E8">; }</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">}</span></span></code></pre>
+<p><strong>4. 键盘弹出时底部按钮跟着上移</strong></p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="html"><code><span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">&lt;</span><span style="color:#22863A;--shiki-dark:#85E89D">meta</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> name</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"viewport"</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> content</span><span style="color:#24292E;--shiki-dark:#E1E4E8">=</span><span style="color:#032F62;--shiki-dark:#9ECBFF">"width=device-width, initial-scale=1, interactive-widget=resizes-content"</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> /&gt;</span></span></code></pre>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="css"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">.composer</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">  position</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">sticky</span><span style="color:#24292E;--shiki-dark:#E1E4E8">;</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">  bottom</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">0</span><span style="color:#24292E;--shiki-dark:#E1E4E8">;</span></span>
+<span class="line"><span style="color:#005CC5;--shiki-dark:#79B8FF">  padding-bottom</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">max</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#005CC5;--shiki-dark:#79B8FF">8</span><span style="color:#D73A49;--shiki-dark:#F97583">px</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#E36209;--shiki-dark:#FFAB70">env(safe-area-inset-bottom</span><span style="color:#24292E;--shiki-dark:#E1E4E8">));</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">}</span></span></code></pre>
+<p>Android 108+ 靠 meta 让布局视口缩小；iOS 27.3 之前没有这个能力，需要 JS：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="js"><code><span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">const</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> vv</span><span style="color:#D73A49;--shiki-dark:#F97583"> =</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> window.visualViewport;</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">if</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> (vv) {</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">  const</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> sync</span><span style="color:#D73A49;--shiki-dark:#F97583"> =</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> () </span><span style="color:#D73A49;--shiki-dark:#F97583">=&gt;</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    document.documentElement.style.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">setProperty</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">'--vvh'</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#032F62;--shiki-dark:#9ECBFF">`${</span><span style="color:#24292E;--shiki-dark:#E1E4E8">vv</span><span style="color:#032F62;--shiki-dark:#9ECBFF">.</span><span style="color:#24292E;--shiki-dark:#E1E4E8">height</span><span style="color:#032F62;--shiki-dark:#9ECBFF">}px`</span><span style="color:#24292E;--shiki-dark:#E1E4E8">);</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  };</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  vv.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">addEventListener</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">'resize'</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, sync);</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  vv.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">addEventListener</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">'scroll'</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, sync);</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">  sync</span><span style="color:#24292E;--shiki-dark:#E1E4E8">();</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">}</span></span></code></pre>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="css"><code><span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">.composer</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> { </span><span style="color:#005CC5;--shiki-dark:#79B8FF">bottom</span><span style="color:#24292E;--shiki-dark:#E1E4E8">: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">calc</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#005CC5;--shiki-dark:#79B8FF">100</span><span style="color:#D73A49;--shiki-dark:#F97583">svh</span><span style="color:#D73A49;--shiki-dark:#F97583"> -</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> var</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#E36209;--shiki-dark:#FFAB70">--vvh</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#005CC5;--shiki-dark:#79B8FF">100</span><span style="color:#D73A49;--shiki-dark:#F97583">svh</span><span style="color:#24292E;--shiki-dark:#E1E4E8">)); }</span></span></code></pre>
+<p>注意 <code>visualViewport</code> 的 <code>resize</code> 在 iOS 上触发频繁，回调里只做样式变量赋值，不要读布局属性，避免强制同步重排。</p>
+<h2 id="九怎么在-webview-里实测">九、怎么在 WebView 里实测</h2>
+<p>CSS 的坑不能靠猜。打开 <code>chrome://inspect</code> 连上 Android WebView 的远程调试，在 Console 里跑这段，一次性把三个盒子和四个变体都量出来：</p>
+<pre class="astro-code astro-code-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="js"><code><span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">function</span><span style="color:#6F42C1;--shiki-dark:#B392F0"> probeHeight</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#E36209;--shiki-dark:#FFAB70">value</span><span style="color:#24292E;--shiki-dark:#E1E4E8">) {</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">  const</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> el</span><span style="color:#D73A49;--shiki-dark:#F97583"> =</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> document.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">createElement</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">'div'</span><span style="color:#24292E;--shiki-dark:#E1E4E8">);</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  el.style.cssText </span><span style="color:#D73A49;--shiki-dark:#F97583">=</span><span style="color:#032F62;--shiki-dark:#9ECBFF"> `position:absolute;top:0;left:0;visibility:hidden;height:${</span><span style="color:#24292E;--shiki-dark:#E1E4E8">value</span><span style="color:#032F62;--shiki-dark:#9ECBFF">}`</span><span style="color:#24292E;--shiki-dark:#E1E4E8">;</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  document.documentElement.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">appendChild</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(el);</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">  const</span><span style="color:#005CC5;--shiki-dark:#79B8FF"> h</span><span style="color:#D73A49;--shiki-dark:#F97583"> =</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> el.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">getBoundingClientRect</span><span style="color:#24292E;--shiki-dark:#E1E4E8">().height;</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  el.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">remove</span><span style="color:#24292E;--shiki-dark:#E1E4E8">();</span></span>
+<span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">  return</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> h;</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">({</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  innerHeight: window.innerHeight,</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  clientHeight: document.documentElement.clientHeight,</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  visual: window.visualViewport </span><span style="color:#D73A49;--shiki-dark:#F97583">&amp;&amp;</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    height: window.visualViewport.height,</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    offsetTop: window.visualViewport.offsetTop,</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    scale: window.visualViewport.scale,</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  },</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  svh: </span><span style="color:#6F42C1;--shiki-dark:#B392F0">probeHeight</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">'100svh'</span><span style="color:#24292E;--shiki-dark:#E1E4E8">),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  lvh: </span><span style="color:#6F42C1;--shiki-dark:#B392F0">probeHeight</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">'100lvh'</span><span style="color:#24292E;--shiki-dark:#E1E4E8">),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  dvh: </span><span style="color:#6F42C1;--shiki-dark:#B392F0">probeHeight</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">'100dvh'</span><span style="color:#24292E;--shiki-dark:#E1E4E8">),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  supports: {</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    svh: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">CSS</span><span style="color:#24292E;--shiki-dark:#E1E4E8">.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">supports</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">'height'</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#032F62;--shiki-dark:#9ECBFF">'100svh'</span><span style="color:#24292E;--shiki-dark:#E1E4E8">),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    dvh: </span><span style="color:#005CC5;--shiki-dark:#79B8FF">CSS</span><span style="color:#24292E;--shiki-dark:#E1E4E8">.</span><span style="color:#6F42C1;--shiki-dark:#B392F0">supports</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#032F62;--shiki-dark:#9ECBFF">'height'</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#032F62;--shiki-dark:#9ECBFF">'100dvh'</span><span style="color:#24292E;--shiki-dark:#E1E4E8">),</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">    visualViewport: </span><span style="color:#032F62;--shiki-dark:#9ECBFF">'visualViewport'</span><span style="color:#D73A49;--shiki-dark:#F97583"> in</span><span style="color:#24292E;--shiki-dark:#E1E4E8"> window,</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  },</span></span>
+<span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">});</span></span></code></pre>
+<p>在键盘弹出前后各跑一次，看哪个数字变了：</p>
+<ul>
+<li><code>lvh</code> 不变、<code>visual.height</code> 变小 → 键盘按 <code>resizes-visual</code> 处理，<code>vh</code> 不会帮你。</li>
+<li><code>lvh</code> 也变小 → 布局视口被压缩，可能来自 <code>adjustResize</code> 或 <code>interactive-widget=resizes-content</code>。</li>
+<li><code>svh &lt; lvh</code> → 该环境存在可收起的 UA 界面，<code>svh</code> 有意义。</li>
+<li>三者相等 → 桌面或全屏环境，选哪个都一样。</li>
+</ul>
+<p>iOS WebView 没有 <code>chrome://inspect</code>，用 Safari 的「开发」菜单连真机，或者直接在页面里把结果渲染出来。</p>
+<h2 id="十真机实测记录">十、真机实测记录</h2>
+<p>以上结论里，哪些是规范/文档推导，哪些是实测，分开列。测试机：vivo V2312A，Android 13（API 33），1080×2388 @480dpi，CSS 视口 360×796，dpr 3。系统 WebView <strong>103.0.5060.129</strong>，同机 Chrome <strong>157.0.8103.14</strong>。</p>
+<p>页面用最小 WebView 宿主加载，<code>&lt;meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"&gt;</code>，通过 JS 桥把 <code>innerHeight</code>、<code>documentElement.clientHeight</code>、<code>visualViewport.height</code> 和 <code>100vh</code>/<code>100svh</code>/<code>100lvh</code>/<code>100dvh</code> 的实测高度打到 logcat。</p>
+<p><strong>WebView 103（低于 108），键盘压缩与否由 <code>windowSoftInputMode</code> 决定：</strong></p>
+<table>
+<thead>
+<tr>
+<th><code>windowSoftInputMode</code></th>
+<th>键盘前 innerH</th>
+<th>键盘后 innerH</th>
+<th>键盘后 vvH</th>
+<th><code>vh</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>adjustResize</code> (16)</td>
+<td>764</td>
+<td><strong>480</strong></td>
+<td>480</td>
+<td>764 → 480</td>
+</tr>
+<tr>
+<td><code>adjustPan</code> (32)</td>
+<td>764</td>
+<td>764</td>
+<td><strong>764</strong></td>
+<td>764 不变</td>
+</tr>
+<tr>
+<td><code>adjustNothing</code> (48)</td>
+<td>764</td>
+<td>764</td>
+<td><strong>764</strong></td>
+<td>764 不变</td>
+</tr>
+</tbody>
+</table>
+<p>三点结论：</p>
+<ol>
+<li><strong>WebView 103 完全忽略 <code>interactive-widget</code>。</strong> <code>resizes-visual</code>、<code>resizes-content</code>、<code>overlays-content</code> 三个变体与不写该键的结果逐项相同，键盘弹出后一律是 <code>inner=360x480</code>。版本门槛是真的。</li>
+<li><strong>「键盘压缩布局视口」不是 WebView 的默认行为，是宿主 <code>adjustResize</code> 的结果。</strong> 换成 <code>adjustPan</code>/<code>adjustNothing</code>，<code>innerHeight</code> 和 <code>vh</code> 都不动。</li>
+<li><strong><code>adjustPan</code> 下 <code>visualViewport.height</code> 也不缩。</strong> 键盘已经盖住下半屏，<code>vvH</code> 仍是 764。这意味着用 <code>visualViewport</code> 兜底的 JS 方案在 <code>adjustPan</code> 下同样失效——它只能反映 UA 报告的视口，不知道键盘实际在哪。</li>
+</ol>
+<p>其他实测：</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>WebView 103</th>
+<th>Chrome 157（同机）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>svh</code> / <code>lvh</code> / <code>dvh</code></td>
+<td>不支持，三者算出来全是 0</td>
+<td><code>svh=708</code>、<code>lvh=764</code>、<code>dvh=708</code></td>
+</tr>
+<tr>
+<td><code>vh</code></td>
+<td>764</td>
+<td>764（等于 <code>lvh</code>）</td>
+</tr>
+<tr>
+<td><code>viewport-fit=cover</code> 下 <code>env(safe-area-inset-top/bottom)</code></td>
+<td>0 / 0</td>
+<td>0 / 0</td>
+</tr>
+<tr>
+<td>默认键盘行为</td>
+<td>布局视口随窗口缩（<code>adjustResize</code>）</td>
+<td>只缩 visual viewport：<code>vvH</code> 708 → 423.7，<code>innerH</code>/<code>vh</code>/<code>svh</code>/<code>dvh</code> 全不动</td>
+</tr>
+<tr>
+<td><code>interactive-widget=resizes-content</code> + 键盘</td>
+<td>无变化（不支持该键）</td>
+<td><code>innerH</code> 708 → 423，<code>vh</code> 764 → 479.7，<code>svh</code>/<code>dvh</code> 708 → 423.7</td>
+</tr>
+<tr>
+<td><code>interactive-widget=overlays-content</code> + 键盘</td>
+<td>无变化（不支持该键）</td>
+<td>全部不变，键盘浮在内容上</td>
+</tr>
+<tr>
+<td><code>useWideViewPort</code></td>
+<td><code>false</code> 时 meta 被忽略，<code>innerW=360</code>；<code>true</code> 且 meta <code>width=980, initial-scale=0.36</code> 时 <code>inner=1000x2122</code>，<code>scale=0.36</code></td>
+<td>不适用</td>
+</tr>
+</tbody>
+</table>
+<p>关于 Chrome 的 <code>vh</code>：同机 Chrome 里 <code>vh=764</code>，而页面实际可见高度是 708。差的 56 CSS px 就是地址栏。<code>svh</code> 量的才是 708。这正好印证第二节：<code>vh</code> 属于 large viewport。</p>
+<p>两处<strong>未验证</strong>：</p>
+<ul>
+<li><strong>Android WebView 108+ 的键盘行为</strong>没有实机可测（这台机器停留在 103）。「108 起默认改为 <code>resizes-visual</code>」来自 Chrome Platform Status 的描述，不是实测。</li>
+<li><strong>iOS 全系列</strong>没有可用的 Mac + 真机链路，全部结论来自规范与 BCD。</li>
+</ul>
+<h2 id="十一速查">十一、速查</h2>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vh</code> 量的是什么</td>
+<td>布局视口（large viewport）高度，不是屏幕、不是可见区</td>
+</tr>
+<tr>
+<td>想不被键盘遮住</td>
+<td><code>svh</code></td>
+</tr>
+<tr>
+<td>想严格填满</td>
+<td><code>dvh</code>，接受重排</td>
+</tr>
+<tr>
+<td>想让键盘压缩布局</td>
+<td><code>interactive-widget=resizes-content</code>，Android WebView 108+ / iOS 27.3+</td>
+</tr>
+<tr>
+<td>WebView 里 <code>vh</code> 变了</td>
+<td>先查宿主 <code>windowSoftInputMode</code>：<code>adjustResize</code> 才会缩布局视口</td>
+</tr>
+<tr>
+<td>meta 不生效</td>
+<td>查 <code>setUseWideViewPort</code> 与 <code>setLoadWithOverviewMode</code></td>
+</tr>
+<tr>
+<td>键盘仍改变 <code>vh</code></td>
+<td>查原生 <code>windowSoftInputMode</code></td>
+</tr>
+<tr>
+<td>刘海遮挡</td>
+<td><code>viewport-fit=cover</code> + <code>env(safe-area-inset-*)</code>，Android 需 135+</td>
+</tr>
+<tr>
+<td>文字莫名变大</td>
+<td><code>text-size-adjust: 100%</code>，或宿主 <code>setTextZoom</code></td>
+</tr>
+</tbody>
+</table>
+<p>一句话：<strong><code>vh</code> 从来不是屏幕高度，在 WebView 里它甚至不一定是你能看见的高度。</strong> 选单位之前先确定要哪个盒子，比记住哪个单位「更好用」更可靠。</p>
+</div></article><section class="comments" aria-labelledby="comments-title"><h2 id="comments-title">评论</h2><script src="https://giscus.app/client.js" data-repo="sander-i/sander-notes" data-repo-id="R_kgDOVy31SA" data-category="Announcements" data-category-id="DIC_kwDOVy31SM4DLeGj" data-mapping="title" data-strict="0" data-reactions-enabled="1" data-emit-metadata="0" data-input-position="bottom" data-theme="light" data-lang="zh-CN" crossorigin="anonymous" async></script></section><script type="module">var e=()=>document.documentElement.dataset.theme===`dark`?`dark`:`light`,t=()=>{document.querySelector(`iframe.giscus-frame`)?.contentWindow?.postMessage({giscus:{setConfig:{theme:e()}}},`https://giscus.app`)},n=!1,r=()=>{let e=document.querySelector(`iframe.giscus-frame`);return e?(n||=(e.addEventListener(`load`,t),!0),t(),!0):!1};if(!r()){let e=new MutationObserver(()=>{r()&&e.disconnect()});e.observe(document.body,{childList:!0,subtree:!0})}window.addEventListener(`themechange`,t);</script></div><script type="module" src="/_astro/ArticleEntryScroll.astro_astro_type_script_index_0_lang.g-867ZcJ.js"></script><script type="module">var e=document.querySelector(`[data-goatcounter-views]`),t=e=>Number(String(e??``).replace(/[^\d]/g,``))||0;if(e){let{code:n,hosts:r,path:i}=e.dataset,a=(r??``).split(`,`).filter(Boolean).map(e=>`/${e}${i}`);n&&a.length>0&&Promise.all(a.map(e=>fetch(`https://${n}.goatcounter.com/counter/${e}.json`).then(e=>e.json()).then(e=>t(e.count)).catch(()=>0))).then(t=>{let n=t.reduce((e,t)=>e+t,0);e.textContent=n>0?`阅读 ${n.toLocaleString(`zh-CN`)} 次`:``})}</script></main><footer class="site-footer"><span>© 2026 Sander</span><span>执着于理想，纯粹于当下</span></footer></div><div class="pet" data-pet data-astro-cid-nc4tnjkm><div class="pet-figure" data-pet-figure data-astro-cid-nc4tnjkm><span class="pet-glow" aria-hidden="true" data-astro-cid-nc4tnjkm></span><div class="pet-stage" data-pet-stage data-astro-cid-nc4tnjkm><button class="pet-body" type="button" draggable="false" data-pet-toggle aria-expanded="false" aria-label="摸摸 Gemini 的头" title="摸摸头 · 拖动换位置 · 右键打开菜单" data-astro-cid-nc4tnjkm><img src="/gemini/idle.webp" alt="" class="is-on" draggable="false" width="220" height="254" data-pet-image="a" data-astro-cid-nc4tnjkm><img alt="" draggable="false" width="220" height="254" data-pet-image="b" data-astro-cid-nc4tnjkm></button><span class="pet-shadow" aria-hidden="true" data-astro-cid-nc4tnjkm></span></div><p class="pet-bubble" data-pet-bubble aria-live="polite" hidden data-astro-cid-nc4tnjkm></p></div><details class="pet-credit" data-astro-cid-nc4tnjkm><summary data-astro-cid-nc4tnjkm>形象 <a href="https://github.com/lokicorvus/crosspet" target="_blank" rel="noopener noreferrer" data-astro-cid-nc4tnjkm>CrossPet</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer" data-astro-cid-nc4tnjkm>CC BY-NC-SA 4.0</a></summary><p class="pet-credit-more" data-astro-cid-nc4tnjkm>行为代码 <a href="https://github.com/lokicorvus/crosspet" target="_blank" rel="noopener noreferrer" data-astro-cid-nc4tnjkm>CrossPet</a> © lokicorvus · <a href="https://github.com/lokicorvus/crosspet/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-astro-cid-nc4tnjkm>MIT</a></p></details><div class="pet-menu" data-pet-menu hidden data-astro-cid-nc4tnjkm><div class="pet-actions" data-astro-cid-nc4tnjkm><button type="button" data-pet-action="pat" data-astro-cid-nc4tnjkm>摸摸头</button><button type="button" data-pet-action="poke" data-astro-cid-nc4tnjkm>戳一下</button><button type="button" data-pet-action="corner" data-astro-cid-nc4tnjkm>回到角落</button><button type="button" data-pet-action="hide" data-astro-cid-nc4tnjkm>去休息</button></div><div class="pet-modes" role="group" aria-label="形象模式" data-astro-cid-nc4tnjkm><button type="button" class="pet-mode" data-pose-mode="resident" aria-pressed="false" data-astro-cid-nc4tnjkm>常驻形象</button><button type="button" class="pet-mode" data-pose-mode="random" aria-pressed="false" data-astro-cid-nc4tnjkm>随机形象</button></div><p class="pet-menu-title" data-astro-cid-nc4tnjkm>切换形象</p><ul class="pet-grid" data-astro-cid-nc4tnjkm><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="idle" title="待机" aria-label="待机" aria-pressed="true" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/idle.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>待机</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="float" title="漂浮" aria-label="漂浮" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/float.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>漂浮</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="thinking" title="思考" aria-label="思考" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/thinking.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>思考</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="asking" title="提问" aria-label="提问" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/asking.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>提问</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="listening" title="倾听" aria-label="倾听" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/listening.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>倾听</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="reading" title="阅读" aria-label="阅读" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/reading.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>阅读</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="writing" title="写作" aria-label="写作" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/writing.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>写作</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="running" title="奔跑" aria-label="奔跑" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/running.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>奔跑</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="searching" title="搜索" aria-label="搜索" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/searching.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>搜索</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="delegating" title="分身" aria-label="分身" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/delegating.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>分身</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="drawing" title="画画" aria-label="画画" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/drawing.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>画画</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="happy" title="开心" aria-label="开心" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/happy.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>开心</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="pat" title="被摸头" aria-label="被摸头" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/pat.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>被摸头</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="surprised" title="惊讶" aria-label="惊讶" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/surprised.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>惊讶</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="hum" title="哼歌" aria-label="哼歌" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/hum.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>哼歌</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="stretch" title="伸懒腰" aria-label="伸懒腰" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/stretch.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>伸懒腰</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="proud" title="得意" aria-label="得意" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/proud.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>得意</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="update" title="更新" aria-label="更新" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/update.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>更新</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="oops" title="出错" aria-label="出错" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/oops.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>出错</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="tired" title="疲惫" aria-label="疲惫" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/tired.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>疲惫</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="sleeping" title="睡觉" aria-label="睡觉" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/sleeping.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>睡觉</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="yawn" title="打哈欠" aria-label="打哈欠" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/yawn.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>打哈欠</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="compact" title="压缩" aria-label="压缩" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/compact.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>压缩</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="bye" title="告别" aria-label="告别" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/bye.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>告别</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="busy_left" title="忙碌 左" aria-label="忙碌 左" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/busy_left.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>忙碌 左</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="busy_right" title="忙碌 右" aria-label="忙碌 右" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/busy_right.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>忙碌 右</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="swamped_left" title="过载 左" aria-label="过载 左" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/swamped_left.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>过载 左</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="swamped_right" title="过载 右" aria-label="过载 右" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/swamped_right.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>过载 右</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="annoyed" title="不悦" aria-label="不悦" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/annoyed.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>不悦</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="puffed" title="气鼓鼓" aria-label="气鼓鼓" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/puffed.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>气鼓鼓</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="redhot" title="炸毛" aria-label="炸毛" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/redhot.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>炸毛</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="sulk" title="生闷气" aria-label="生闷气" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/sulk.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>生闷气</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="dizzy" title="眩晕" aria-label="眩晕" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/dizzy.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>眩晕</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="coaxed" title="被哄好" aria-label="被哄好" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/coaxed.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>被哄好</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="forgiven" title="原谅" aria-label="原谅" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/forgiven.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>原谅</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="greet_dawn" title="凌晨" aria-label="凌晨" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/greet_dawn.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>凌晨</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="greet_morning" title="早安" aria-label="早安" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/greet_morning.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>早安</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="greet_noon" title="午间" aria-label="午间" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/greet_noon.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>午间</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="greet_afternoon" title="下午" aria-label="下午" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/greet_afternoon.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>下午</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="greet_evening" title="晚上" aria-label="晚上" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/greet_evening.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>晚上</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="greet_night" title="深夜" aria-label="深夜" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/greet_night.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>深夜</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_spring" title="春节" aria-label="春节" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_spring.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>春节</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_lantern" title="元宵" aria-label="元宵" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_lantern.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>元宵</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_dragonboat" title="端午" aria-label="端午" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_dragonboat.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>端午</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_midautumn" title="中秋" aria-label="中秋" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_midautumn.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>中秋</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_national" title="国庆" aria-label="国庆" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_national.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>国庆</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_halloween" title="万圣节" aria-label="万圣节" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_halloween.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>万圣节</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_christmas" title="圣诞节" aria-label="圣诞节" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_christmas.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>圣诞节</span></button></li><li data-astro-cid-nc4tnjkm><button type="button" class="pet-pick" data-pose="fest_newyear" title="新年" aria-label="新年" aria-pressed="false" data-astro-cid-nc4tnjkm><img src="/gemini/thumbs/fest_newyear.webp" alt="" width="64" height="64" loading="lazy" data-astro-cid-nc4tnjkm><span data-astro-cid-nc4tnjkm>新年</span></button></li></ul></div></div><button class="pet-recall" type="button" data-pet-recall aria-label="叫回桌宠" title="叫回桌宠" hidden data-astro-cid-nc4tnjkm><svg viewBox="0 0 24 24" aria-hidden="true" data-astro-cid-nc4tnjkm><path d="M12 21c-2.2 0-4-1.5-4-3.4 0-1.3.8-2.4 2-2.9V9.6c0-1.1.9-2 2-2s2 .9 2 2v5.1c1.2.5 2 1.6 2 2.9C16 19.5 14.2 21 12 21Z" data-astro-cid-nc4tnjkm></path><circle cx="6.2" cy="9.4" r="1.7" data-astro-cid-nc4tnjkm></circle><circle cx="17.8" cy="9.4" r="1.7" data-astro-cid-nc4tnjkm></circle><circle cx="9.1" cy="5.4" r="1.7" data-astro-cid-nc4tnjkm></circle><circle cx="14.9" cy="5.4" r="1.7" data-astro-cid-nc4tnjkm></circle></svg></button><script type="module" src="/_astro/Mascot.astro_astro_type_script_index_0_lang.CkVdfX9f.js"></script><button class="back-to-top" type="button" data-back-to-top aria-label="回到顶部" title="回到顶部" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6"></path></svg></button><script type="module" src="/_astro/BackToTop.astro_astro_type_script_index_0_lang.B_ZyTkny.js"></script></body></html>

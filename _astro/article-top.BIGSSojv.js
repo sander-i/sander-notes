@@ -1,0 +1,1 @@
+var e=e=>{let t=0,n=e;for(;n;)t+=n.offsetTop,n=n.offsetParent;return t},t=()=>{let t=document.querySelector(`.site-header`),n=document.querySelector(`[data-toc]`),r=t?t.offsetHeight+1:77;if(!n)return r;let i=getComputedStyle(n),a=parseFloat(i.top)||0,o=parseFloat(i.marginTop)||0,s=n.parentElement,c=(s?e(s):0)+o-a;return Math.max(r,Math.round(c))};export{t};
